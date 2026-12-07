@@ -1,0 +1,5 @@
+interface:
+  display_name: "Checkpoint"
+  short_description: "Save work and hand off a resume prompt when stopping"
+policy:
+  allow_implicit_invocation: true

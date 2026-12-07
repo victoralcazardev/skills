@@ -1,0 +1,5 @@
+interface:
+  display_name: "Document Knowledge"
+  short_description: "Persist non-derivable project knowledge into the repository's canonical docs"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Internet Scouts"
+  short_description: "Dispatch cheap read-only web scouts to gather sourced external evidence"
+policy:
+  allow_implicit_invocation: true

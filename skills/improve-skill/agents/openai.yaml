@@ -1,0 +1,5 @@
+interface:
+  display_name: "Improve Skill"
+  short_description: "Diagnose and fix a SKILL.md after a real failure or repeated user correction"
+policy:
+  allow_implicit_invocation: false

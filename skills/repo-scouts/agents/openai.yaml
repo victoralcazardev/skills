@@ -1,0 +1,5 @@
+interface:
+  display_name: "Repo Scouts"
+  short_description: "Dispatch cheap read-only scouts in parallel to map code and return path:line facts"
+policy:
+  allow_implicit_invocation: true

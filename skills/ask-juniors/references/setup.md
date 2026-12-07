@@ -1,0 +1,6 @@
+# ask-juniors setup
+
+- **Pool lookup**: `ask-juniors.sh` looks up `${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/juniors-pool.tsv`, falling back to `references/pool.example.tsv`. Copy `references/pool.example.tsv` to `~/.config/skills/juniors-pool.tsv` to customize models or checklists. Pass `--pool <file>` to override for a single run.
+- **Backends**: `gs` runs `gentle-shell -- -p` with everything optional off (~8k input tokens/call; Gentle Shell holds the keys via `/login <provider>`); `codex` and `claude` use their own CLI logins (see `../../ask-seniors/references/setup.md`). A member from the orchestrator's own model family adds the least independence.
+- **Jail & repo mode**: every member runs in a `bwrap` jail (system read-only; `$HOME`, `/tmp`, and user-data mounts empty; only its CLI, login dir, and scratch dir visible; `bwrap` is required and `consult.sh` exits 2 if absent) and reads a snapshot of the repo's tracked and untracked files, never gitignored ones. Claude also refuses reads outside the repo. Codex and Claude keep a writable login dir so OAuth refreshes persist; Gentle Shell's writes vanish.
+- **Timeout**: `CONSULT_TIMEOUT` sets the per-member limit in seconds (wrapper default: 600). Repo mode requires a git repository.

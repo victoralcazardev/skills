@@ -1,0 +1,5 @@
+interface:
+  display_name: "Hardening"
+  short_description: "Audit existing code, propose evidence-backed fixes, then apply small ones or plan large ones"
+policy:
+  allow_implicit_invocation: true

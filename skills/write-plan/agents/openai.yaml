@@ -1,0 +1,5 @@
+interface:
+  display_name: "Write Plan"
+  short_description: "Explore the repo, clarify key decisions, and write an implementation plan before editing code"
+policy:
+  allow_implicit_invocation: true

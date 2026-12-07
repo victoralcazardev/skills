@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ask Seniors"
+  short_description: "Strategic review of a plan by the senior panel"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,15 @@
+# Senior panel example: strong models from different companies, for strategy and architecture.
+# Copy to ~/.config/skills/seniors-pool.tsv (or $SKILLS_CONFIG_DIR/seniors-pool.tsv) to customize.
+# One line per member, fields separated by TABs:
+#   name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]
+# Backends: codex | claude | gs | agy.
+#   - model may be a fallback list "a,b" (if a fails, b answers).
+#   - optional 6th column overrides the codex/claude login dir for that member ('~' allowed).
+#   - for backend gs: find ids with `gentle-shell -- --list-models <query>` -> "<provider>/<model>".
+#   - for backend agy: find ids with `agy models` (without -low/-high suffix); effort is low|medium|high|xhigh.
+# Quick test:
+#   printf 'DECISION: ping\nQUESTIONS: reply OK\n' >/tmp/p && <skill dir>/scripts/ask-seniors.sh /tmp/p
+# A member that fails is printed as "<name> skipped: <reason>"; the others still answer.
+openai	codex	gpt-5.4	medium	how this fails: fatal flaws, hidden risks, irreversible or expensive steps
+anthropic	claude	claude-opus-4-6	medium	a simpler or better plan: wrong assumptions, missing alternatives, over-engineering
+gemini	agy	gemini-2.5-pro	high	what would flip the choice: missing evidence, the unknown that matters most, the cheapest test before committing

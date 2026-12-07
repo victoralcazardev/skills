@@ -1,0 +1,5 @@
+interface:
+  display_name: "Seniors Council"
+  short_description: "Seniors review a plan blind, then defend or revise their points against evidence"
+policy:
+  allow_implicit_invocation: false

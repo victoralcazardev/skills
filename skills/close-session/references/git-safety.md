@@ -1,0 +1,149 @@
+# Git recipes for close-session
+
+`<default>` is the default branch, `<branch>` the working branch, `<main>` the main checkout path.
+
+## 1. Inventory
+
+```bash
+git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##'   # default branch (empty: check git remote show origin or local main/master)
+git branch --show-current                      # empty = detached HEAD: Pending, stop
+git status --porcelain
+git stash list
+git fetch
+git worktree list --porcelain                  # first entry is <main>
+git rev-parse --git-dir; git rev-parse --git-common-dir   # differ inside a linked worktree
+git ls-remote --exit-code --heads origin <branch>         # exit 0 = pushed, exit 2 = never pushed, exit 128 = network/remote error (Pending)
+```
+
+## 2. Gate from the pre-push hook
+
+```bash
+hook=$(git rev-parse --path-format=absolute --git-path hooks/pre-push)   # honors core.hooksPath and linked worktrees
+test -x "$hook" && cat "$hook"
+```
+
+If it exists, the gate is the hook itself, run from the repo root: `"$hook" origin "$(git remote get-url origin)" </dev/null`. A hook that reads the pushed refs from stdin does nothing with empty stdin: run the commands it calls instead.
+
+## 4. Commit
+
+Pick the scanner before acting on its result: `gitleaks` when installed, otherwise the prefix scan, both over the same staged patch in a throwaway directory outside the repo. `--redact` and the fallback never print the matched text.
+
+```bash
+git add <explicit paths>
+scan=$(mktemp -d); git diff --cached > "$scan/staged.patch"   # throwaway, never inside the repo
+clean=0
+if command -v gitleaks >/dev/null 2>&1; then
+  if gitleaks detect --no-git --redact -s "$scan"; then clean=1; fi
+else
+  pat='sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+  if ! grep -E '^\+[^+]' "$scan/staged.patch" | grep -qE "$pat"; then clean=1; fi
+fi
+rm -rf "$scan"
+if [ "$clean" = 1 ]; then
+  git commit -m "<type>(<scope>): <summary>"
+else
+  git restore --staged <paths>              # a hit: nothing is committed; list the file names in Pending
+fi
+```
+
+## 5. Integrate and push
+
+```bash
+owner=$(<skill dir>/scripts/repo-lock.sh acquire <repo>)   # waits up to 15 min, reclaims dead-PID or stale locks
+<skill dir>/scripts/repo-lock.sh release <repo> "$owner"   # after the deploy, on success and on every stop
+```
+
+**From a feature branch / linked worktree** (`origin/<default>` is the shared truth; a dirty `<main>` never blocks the push and is never moved under another session's work):
+
+```bash
+tested=$(<skill dir>/scripts/integrate.sh prepare <worktree> <default> '<gate>')   # exit 2 dirty, 3 conflict (aborted), 4 gate: Pending, stop
+git push origin <tested-sha>:refs/heads/<default>       # literal, unpiped, never --force: Gentle Shell's guard must see it
+<skill dir>/scripts/integrate.sh sync-main <main> <default>   # only after the push exited 0; "untouched: ..." goes to Pending
+```
+
+Pushing the tested commit, not the name `<default>`, keeps out a commit another session makes in `<main>`. Rejected as non-fast-forward (another session pushed first): once more `prepare` (merge, never rebase: the branch is already shared) and push; `<main>` stays untouched until a push exits 0. Any other rejection, or a second one: Pending with the output.
+
+**Directly on `<default>` in `<main>`:** session work is already committed, so changes left in `<main>` are another session's.
+
+```bash
+git -C <main> branch --show-current                     # must be <default>; otherwise Pending and stop this section
+git -C <main> status --porcelain --untracked-files=no   # output: another session's work; it stays, and the deploy waits (section 6)
+git fetch origin
+git merge-base --is-ancestor origin/<default> <default>   # exit 0: <default> is ahead or equal
+git merge-base --is-ancestor <default> origin/<default>   # exit 0: origin is ahead
+```
+
+- `<default>` ahead or equal: `<tested-sha>` is HEAD. When `<main>` holds another session's work, gate and push from a clean detached snapshot, because a gate or `pre-push` in `<main>` would test that work too: `snap_dir=$(mktemp -d); snap="$snap_dir/snap"`, `git worktree add --detach "$snap" <tested-sha>`, the gate inside `$snap`, `git -C "$snap" push origin <tested-sha>:refs/heads/<default>`, `git worktree remove "$snap"; rmdir "$snap_dir"`.
+- Origin ahead, no commit of this session: `git -C <main> merge --ff-only --no-overwrite-ignore origin/<default>`, nothing to push.
+- Diverged, or a rejected push: Pending `not pushed: origin moved`. Never merge in `<main>`: it could overwrite another session's ignored files or lose its work on abort.
+
+### Parent handoff (harness refuses git on `<main>`)
+
+A Claude Code worktree session isolates its forked subagents to the worktree, so any `git -C <main>` is refused. Detect it from the first refusal; do not retry or work around it. In the worktree:
+
+```bash
+tested=$(<skill dir>/scripts/integrate.sh prepare <worktree path> <default> '<gate command>')   # merge, never rebase: the gated SHA is the pushed one
+```
+
+Non-zero exit: Pending. Otherwise skip the rest of sections 5-7 for this branch and emit the block below, filled with real values (`<tested-sha>` is `$tested`), in the TL;DR `Parent handoff` field. The parent saves it to `handoff="$(mktemp -d)/handoff.sh"` and runs it once as `bash -euo pipefail "$handoff"`: one script, never pasted line by line, every step one plain command, because errexit does not stop an `&&`/`||` list whose left side fails (`push && deploy` would run on after a rejected push). A non-zero exit stops the rest and lands in Pending.
+
+```bash
+set -euo pipefail
+cd <main>
+lock="$(git rev-parse --path-format=absolute --git-common-dir)/close-session.lock"
+mkdir "$lock"   # fails: another session is integrating; wait and retry
+trap 'rmdir "$lock"' EXIT
+test "$(git branch --show-current)" = <default>   # refuse to fast-forward a non-default branch
+test "$(git -C <worktree path> rev-parse HEAD)" = <tested-sha>   # the commit the child gated, nothing added since
+git -C <worktree path> push origin <tested-sha>:refs/heads/<default>   # own line, before <main> moves: a rejected push stops here with <main> untouched
+<skill dir>/scripts/integrate.sh sync-main <main> <default>   # fast-forward only when <main> is idle; refused: stops before deploy and cleanup
+test "$(git rev-parse HEAD)" = <tested-sha>   # a commit made in <main> after the fast-forward would ship unreviewed: stop before the deploy
+test -z "$(git status --porcelain)"   # so would another session's uncommitted work, untracked files included
+<Deploy command>                # delete this line and the two tests above when no Deploy is declared; reached only after a successful push
+# only this session's own worktree and branch: every other worktree of the repo is reported in Pending
+git worktree remove <worktree path>   # cleanup last, after the push; refuses a dirty or locked worktree
+git branch -d <branch>
+```
+
+## 6. Deploy
+
+```bash
+git -C <main> rev-parse HEAD                            # not <tested-sha>: a later commit would ship unreviewed
+git -C <main> status --porcelain                        # output: another session's work, untracked included, would ship unreviewed
+# either one: Pending "deploy waiting: <main> holds work this session did not test", no deploy
+<Deploy command from AGENTS.md>                         # run from <main>, once, only after the push exited 0; never retried or rolled back
+```
+
+## 7. Clean up
+
+Only this session's own branch and worktree are ever removed. Where the harness accepts `git -C <main>`, run this one fail-fast script from `<main>` after the push, as the last action before the report (the shell's cwd is inside `<path>` and disappears). `git worktree remove` refuses a dirty or locked worktree but **not** an unmerged branch, and `status --porcelain` hides ignored files that `worktree remove` then deletes: each check covers one of those.
+
+```bash
+set -euo pipefail
+git -C <main> merge-base --is-ancestor <branch> origin/<default>   # exit 0 or stop: <branch> is in the pushed default branch
+test -z "$(git -C <path> status --porcelain)"                      # exit 0 or stop: uncommitted work stays with its worktree
+"<skill dir>/scripts/ignored-safe.sh" <path>                       # exit 0 or stop: only regenerable ignored files (node_modules, dist, ...)
+git -C <main> worktree remove <path>                               # never -f
+git -C <main> branch -d <branch>                                   # refuses unmerged work
+```
+
+Any check failing keeps the worktree **and** the branch: Pending as `ready to remove: <path>` or `unmerged: <path>`. A harness that refuses `git -C <main>` leaves the removal to the Parent handoff.
+
+**Submodules:** git refuses every `git worktree remove` of a worktree with submodules. Only then, after the recipe's checks and these three print nothing, use a single `--force`; it deletes the submodule repositories under `.git/worktrees/<name>/modules/`, so a submodule stash or local-only branch would be lost:
+
+```bash
+git -C <path> status --porcelain --ignore-submodules=none   # must be empty: nothing uncommitted, submodules included
+{ git cherry <default> <branch> | grep '^+' || true; }      # must be empty: every commit is in <default>
+git -C <path> submodule foreach --quiet --recursive 'git stash list; git log --oneline --branches --not --remotes'  # must be empty: no submodule stash or unpushed branch
+git -C <main> worktree remove --force <path>
+```
+
+**Parked marker.** Stopping before the push (gate failed, severe finding open, review missing, user: continue later) keeps the worktree and records why in its own git dir, never in `<main>`:
+
+```bash
+printf '%s %s\n' "$(date -I)" "gate failed: <command>" > "$(git rev-parse --path-format=absolute --git-dir)/close-session-parked"
+```
+
+`cleanup-worktree.sh` then reports it as `parked: <path> (<reason>)` and never removes it. Once a later run pushed the branch: `rm -f "$(git rev-parse --path-format=absolute --git-dir)/close-session-parked"`.
+
+**Other worktrees** belong to other sessions, which may be standing in them: `<skill dir>/scripts/cleanup-worktree.sh <main>` lists them (read-only) and they are reported, never removed or pruned; a missing directory is reported too, because dropping its admin record deletes what another session stands on. Pending order: `sole-copy` first (the only copy of that work: tell the user to commit it), then `parked`, then the rest. `cleanup-worktree.sh <main> --apply` removes only `ready-to-remove` ones, and only when the user asks.

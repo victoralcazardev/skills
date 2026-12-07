@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ask Juniors"
+  short_description: "Cheap operational review of a plan or change by several small models"
+policy:
+  allow_implicit_invocation: true
