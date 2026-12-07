@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup Skills"
+  short_description: "Interactive setup for local skill pools, preferences, and optional hooks"
+policy:
+  allow_implicit_invocation: false

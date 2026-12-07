@@ -12,6 +12,7 @@ Check each lens against the scoped code. Report a finding only with evidence and
 | Simplicity | Needless indirection, deep nesting, flags that are never used, abstractions with one caller |
 | Performance | Repeated work in loops, unbounded reads, N+1 calls, blocking I/O on hot paths. Flag only with a plausible real load. |
 | Robustness | Timeouts, retries, idempotency, resource cleanup, behavior on re-run and interruption |
+| Observability | Missing or context-free logs at key boundaries, secrets or PII leaked in logs/traces, unactionable error messages (missing operation, input, or next step), wrong or ambiguous exit codes, missing health or metrics signals, or failures that cannot be diagnosed in production or headless runs |
 | Tests | Behavior with no test, tests that assert nothing observable, flaky or order-dependent tests |
 | Readability | Misleading names, comments that contradict the code, missing why-comments on non-obvious decisions |
 | Integration and docs | Callers, config, CLI help, README or `AGENTS.md` lines that the code no longer matches |

@@ -26,5 +26,5 @@ Severity:
 **Validations:** <command: observed result>, one per line; recommended checks marked "not run"
 **Assumptions:** <assumption (unverified | user-stated | checked)>
 **Remaining risks:** <risk, or "none known">
-**Pending:** <rejected, deferred or planned findings; plan path when written>
+**Pending:** <rejected, deferred or planned findings; link to `docs/plans/<slug>.md` or repo-local notes when written>
 ```

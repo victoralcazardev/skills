@@ -11,7 +11,7 @@ the suite is green (tests, lint, typecheck).
 
 ## Layout
 
-Create `docs/plans/{{PLAN_SLUG}}/` in `{{REPO}}` (unless the repo already designates another active plans folder; leave legacy plan folders untouched).
+Create `odd/tasks/{{PLAN_SLUG}}/` or `docs/plans/{{PLAN_SLUG}}/` in `{{REPO}}` (matching whichever active task/plan folder the repo already uses; leave legacy folders untouched).
 
 - `00-index.md`: mission, autonomy rules, session-start protocol, task order, status table (columns:
   id, phase, task, status, commit, notes), RUN-LOG schema, decision policy, failure policy, human
@@ -22,11 +22,12 @@ Create `docs/plans/{{PLAN_SLUG}}/` in `{{REPO}}` (unless the repo already design
 Output only the plan, as concise imperative Markdown. Minimize context: the executor must be able to
 work from the index plus one task file.
 
-End your reply with one final prompt, in a code block, that starts with `/goal ` (Gentle Shell's
-`pi-goal` extension or omp goal mode: a persistent autonomous objective) so the small local workhorse
-model can start its full implementation phase. One paragraph: `{{REPO}}`, the index path, whether
-helpers are allowed (see Subagents), the session-start protocol, the execution loop, the stop
-condition and the final report. No plan content beyond those pointers.
+End your reply with one final prompt, in a code block, that starts with `/goal ` (persistent
+autonomous goal mode in Antigravity, Gentle Shell, `omp`, or Codex; omit `/goal ` for plain
+supervised harnesses) so the small local workhorse model can start its full implementation phase.
+One paragraph: `{{REPO}}`, the index path, whether helpers are allowed (see Subagents), the
+session-start protocol, the execution loop, the stop condition, and the final report. No plan
+content beyond those pointers.
 
 ## Session start (also after compaction)
 

@@ -83,7 +83,7 @@ check "$("$sh" sync-main "$t/main" main)" "synced: $t/main at $tested" "sync-mai
 
 # Conflict: exit 3 and the merge is aborted.
 commit "$t/other" f.txt theirs
-git -C "$t/other" pull -q --no-rebase origin main
+git -C "$t/other" pull -q --no-rebase --no-edit origin main
 git -C "$t/other" push -q origin main
 commit "$t/wt" f.txt ours
 rc=0; "$sh" prepare "$t/wt" main true >/dev/null 2>&1 || rc=$?

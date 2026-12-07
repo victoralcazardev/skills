@@ -4,11 +4,11 @@ description: "Trigger: running out of tokens, quota or context; strategic stop; 
 license: Apache-2.0
 metadata:
   author: "victor"
-  version: "1.0"
+  version: "1.1"
   status: "Linux / experimental"
 ---
 
-> **Status:** Linux / experimental — designed for solo-developer Linux + git workflows with an optional local quota hook.
+> **Status:** Linux / experimental — designed for solo-developer Linux + git workflows with an optional `~/.config/skills/quota-check.sh` hook (falls back cleanly to `unmeasured`).
 
 ## Activation Contract
 
@@ -21,7 +21,7 @@ Use something else when the work is finished and should be pushed or deployed: `
 - Never push, deploy, open a PR or commit on the default branch: on the default branch, create `checkpoint/<yyyy-mm-dd>` first.
 - Treat the quota hook as read-only: never pass flags or run commands that spend or reset real usage.
 - Stage explicit paths only, scan them for secrets without printing them, and use a Conventional Commit without AI attribution.
-- The resume prompt points to files; it never copies plan content.
+- The resume prompt is a single line under 220 characters pointing to the checkpoint note; never paste plan content, absolute repo paths, or `Read AGENTS.md` boilerplate into it.
 
 ## Step 1: Measure
 
@@ -48,9 +48,14 @@ Done when the headroom answer and the numbers (or `unmeasured`) are known. Do no
 Start no new work, run no checks.
 
 1. Commit this session's files in progress (explicit paths, secret scan as in Hard Rules) as `wip(<scope>): checkpoint <what is half done>`.
-2. Append to the feature ledger (`odd/tasks/<feature>.md` `## Log`), or create `docs/plans/checkpoint-<branch, `/` replaced by `-`>.md` when there is none: three to six lines (what is done, what is half done with `path` and the next edit, the next step, any failing check, and `To document:` with every discovery, decision or gotcha of this session that no doc holds yet), then the resume prompt below.
+2. Choose the checkpoint note: if the repo uses `odd/tasks/` and has an active feature ledger (`odd/tasks/<feature>.md`), append to its `## Log`; otherwise create or update `docs/plans/checkpoint-<branch, `/` replaced by `-`>.md`. Embed all resume context inside this note so the pasted resume prompt stays tiny (`< 220` chars):
+   - **Branch & state:** current branch, HEAD SHA, what is done, and what is half done (`path` + exact next edit).
+   - **Next task:** next unfinished task (ID/title) and the verification command to run.
+   - **Repo & memory cues (optional):** pointer to repo `AGENTS.md`/`CLAUDE.md` rules if relevant, "if the note disagrees with `git status`/`git log`, the repo wins — update the note", and optional Engram recovery (`mem_context` / `mem_search "<feature>"`) if available.
+   - **`To document:`** every discovery, decision, or gotcha not yet in docs (note that the next session should persist these first with `document-knowledge` if available, or directly in repo docs).
+   - **Resume prompt:** the filled single-line prompt from `## Resume prompt` below.
 3. Commit that note.
-4. If Engram is available, one `mem_save` (type `session_summary`) with the same lines and the note path.
+4. If Engram is available, run one `mem_save` (type `session_summary`) with the same summary and note path; otherwise skip.
 
 Done when the note with the prompt is committed. Without headroom, go to Step 4.
 
@@ -58,29 +63,34 @@ Done when the note with the prompt is committed. Without headroom, go to Step 4.
 
 1. Finish the step in progress, not the phase. If it needs more than a few edits, stop at the last state whose check passed.
 2. Run that step's check once and record `<command>: <result>`.
-3. Commit work units with `work-unit-commits`.
-4. Measure again. Still headroom: persist each `To document:` item with `document-knowledge` (`docs/DECISIONS.md`, a runbook, `AGENTS.md`) and remove it from the line; otherwise leave the line for the next session.
-5. Refresh the ledger entry and its prompt (tasks checked only with observed evidence), commit ledger and docs.
-6. If Engram is available, `mem_save` each durable discovery or decision, then `mem_session_summary` (Goal, Discoveries, Accomplished, Next Steps, Relevant Files).
+3. Commit completed work units with `work-unit-commits` if available; otherwise group them into clean, reviewable Conventional Commits.
+4. Measure again. If headroom remains, persist each `To document:` item using `document-knowledge` if available (otherwise update the relevant repo docs directly, e.g., `docs/`, runbooks, or `AGENTS.md`) and clear it from `To document:`; otherwise leave it for the next session.
+5. Refresh the checkpoint note (or `odd/tasks/` ledger entry, if used) and its resume prompt — mark tasks done only with observed evidence — then commit the note and docs.
+6. If Engram is available, `mem_save` each durable discovery or decision, then `mem_session_summary` (Goal, Discoveries, Accomplished, Next Steps, Relevant Files); otherwise skip.
 
 ## Step 4: Report
 
-Reply in the user's language, short, then repeat the saved prompt in one code block:
+Reply in the user's language, short, then print the filled single-line resume prompt(s) in code block(s):
 
 ```markdown
 **Quota:** <5h N% resets HH:MM, weekly N% resets <day>; or "unmeasured"> -> <extras done | handoff only>
 **Saved:** <branch, commit SHAs, note path, docs updated, Engram: saved | unavailable>
 **Pending:** <half-done work, `To document:` items, failing or skipped checks>
-**Resume:** paste this in a new session, tonight or after the quota renews:
+**Resume:** paste one of these in a new session, tonight or after the quota renews:
 ```
 
 ## Resume prompt
 
-In English:
+Keep the filled prompt to **one line under 220 characters** in English. Do not add absolute repo paths or `Read AGENTS.md` boilerplate — all context, checks, `To document:` items, and optional Engram cues live inside `<note-path>`.
+
+- **With `/goal` (autonomous — Antigravity, Gentle Shell, `omp`, Codex):**
 
 ```text
-/goal Repository: <absolute path>, branch <branch>. Read <AGENTS.md path>, then <note path> until its last Log entry; recover context with Engram `mem_context` and `mem_search "<feature>"`. If the note has a `To document:` line, document those items first with `document-knowledge`.
-Check the real state first: `git status --short` and `git log --oneline -15`; if the note disagrees with the repo, the repo wins: record it in the note.
-Continue from the next unfinished task: <task id and one line>. Follow the ledger's checks; after each task commit, update the ledger and give me a two- or three-line report in <user language>.
-Do not push or deploy. If a check fails twice or a step needs a decision the ledger does not make, end the goal as blocked and report why.
+/goal Resume from <note-path> on branch <branch>: verify git status/log first, continue the next unfinished task, print a 2-line <lang> update per wave. Do not push; stop on 2 failures.
+```
+
+- **Plain / without `/goal` (supervised — Claude Code, Cursor):**
+
+```text
+Resume from <note-path> on branch <branch>: verify git status/log first, continue the next unfinished task, print a 2-line <lang> update per wave. Do not push; stop on 2 failures.
 ```

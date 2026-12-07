@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # One blind round of a consultant panel: every pool member answers the same packet, in parallel,
-# each with its own focus and without seeing the others. Shared by ask-seniors and ask-juniors.
-# Usage: consult.sh [--pool] <pool.tsv> <prompt.md> <packet-file>
+# each with its own focus and without seeing the others. Shared by ask-seniors, ask-juniors, and seniors-council.
+# Usage: consult.sh [--depth standard|deep] [--with-repo <dir>] [--pool] <pool.tsv> <prompt.md> <packet-file>
 # Pool line: name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]   backend: codex | claude | gs
 # (Gentle Shell) | agy (Antigravity CLI); '#' starts a comment. model may be a fallback list "a,b": when a fails, b answers instead.
 # The login dir (codex, claude; '~' allowed) overrides CODEX_CONSULT_HOME / CLAUDE_CONSULT_DIR for that member.
 # Env: CONSULT_TIMEOUT (seconds per member, default 300),
+#      CONSULT_DEPTH (standard | deep, default standard),
 #      CODEX_CONSULT_HOME (default ${CODEX_HOME:-~/.codex}),
 #      CLAUDE_CONSULT_DIR (default ${CLAUDE_CONFIG_DIR:-~/.claude}),
 #      GS_CONSULT_HOME (default ~/.gentle-shell),
@@ -18,15 +19,57 @@
 # "<name> skipped: <reason>"; a model is never retried, only replaced by the next one in its list. Token usage goes to stderr.
 # Exit 0: at least one member answered; 1: none did; 2: bad arguments or missing bwrap.
 set -euo pipefail
-if [ "${1:-}" = "--pool" ]; then
-  [ $# -eq 4 ] || { echo "usage: consult.sh [--pool] <pool.tsv> <prompt.md> <packet-file>" >&2; exit 2; }
-  shift
+
+usage() {
+  echo "usage: consult.sh [--depth standard|deep] [--with-repo <dir>] [--pool] <pool.tsv> <prompt.md> <packet-file>" >&2
+  exit 2
+}
+
+depth=${CONSULT_DEPTH:-standard}
+repo_arg=${CONSULT_REPO:-}
+pool=
+positional=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pool)
+      [ $# -ge 2 ] || usage
+      pool=$2; shift 2 ;;
+    --depth)
+      [ $# -ge 2 ] || usage
+      depth=$2; shift 2 ;;
+    --depth=*)
+      depth=${1#--depth=}; shift ;;
+    --with-repo)
+      [ $# -ge 2 ] || usage
+      repo_arg=$2; shift 2 ;;
+    --with-repo=*)
+      repo_arg=${1#--with-repo=}; shift ;;
+    --)
+      shift
+      while [ $# -gt 0 ]; do positional+=("$1"); shift; done ;;
+    -*)
+      echo "consult: unknown option: $1" >&2; usage ;;
+    *)
+      positional+=("$1"); shift ;;
+  esac
+done
+
+if [ -n "$pool" ]; then
+  [ "${#positional[@]}" -eq 2 ] || usage
+  prompt=${positional[0]} packet=${positional[1]}
 else
-  [ $# -eq 3 ] || { echo "usage: consult.sh [--pool] <pool.tsv> <prompt.md> <packet-file>" >&2; exit 2; }
+  [ "${#positional[@]}" -eq 3 ] || usage
+  pool=${positional[0]} prompt=${positional[1]} packet=${positional[2]}
 fi
-pool=$1 prompt=$2 packet=$3
+
+case "$depth" in
+  standard|deep) ;;
+  *) echo "consult: --depth must be 'standard' or 'deep' (got '$depth')" >&2; exit 2 ;;
+esac
+
 for f in "$pool" "$prompt" "$packet"; do
-  [[ -n $f && -f $f && -s $f ]] || { echo "consult: empty or missing file: $f" >&2; echo "usage: consult.sh [--pool] <pool.tsv> <prompt.md> <packet-file>" >&2; exit 2; }
+  [[ -n $f && -f $f && -s $f ]] || { echo "consult: empty or missing file: $f" >&2; usage; }
 done
 timeout=${CONSULT_TIMEOUT:-300}
 [[ $timeout =~ ^[1-9][0-9]*$ ]] || { echo "consult: CONSULT_TIMEOUT must be a positive number of seconds: $timeout" >&2; exit 2; }
@@ -38,12 +81,15 @@ claude_dir=${CLAUDE_CONSULT_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}
 gs_home=${GS_CONSULT_HOME:-$HOME/.gentle-shell}
 command -v bwrap >/dev/null || { echo "consult: needs bwrap (the jail every member runs in)" >&2; exit 2; }
 repo=
-if [[ -n ${CONSULT_REPO:-} ]]; then
-  repo=$(git -C "$CONSULT_REPO" rev-parse --show-toplevel 2>/dev/null) || { echo "consult: CONSULT_REPO is not a git repository: $CONSULT_REPO" >&2; exit 2; }
+if [[ -n $repo_arg ]]; then
+  repo=$(git -C "$repo_arg" rev-parse --show-toplevel 2>/dev/null) || { echo "consult: CONSULT_REPO is not a git repository: $repo_arg" >&2; exit 2; }
   sys='You are a read-only reviewer. Read the repository files you need; never try to modify anything.'
 else
   sys='Answer from the prompt only. Use no tools.'
 fi
+
+codex_verbosity=low
+[ "$depth" = deep ] && codex_verbosity=medium
 
 names=() n=0
 while IFS=$'\t' read -r name backend model effort focus home || [[ -n $name ]]; do # last line may lack a newline
@@ -134,7 +180,7 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
     # model_verbosity is Codex's real output-length lever; a length request in the prompt is only a nudge.
     run "$codex_home" rw codex exec --ignore-user-config --ignore-rules --ephemeral \
       --skip-git-repo-check -s read-only -C "${repo:-$d}" -m "$3" \
-      -c model_reasoning_effort="$4" -c model_verbosity=low -c web_search=disabled -c model_instructions_file="$d/sys.md" \
+      -c model_reasoning_effort="$4" -c model_verbosity="$codex_verbosity" -c web_search=disabled -c model_instructions_file="$d/sys.md" \
       -c skills.include_instructions=false -c include_environment_context=false \
       -c include_permissions_instructions=false -c include_apps_instructions=false \
       -c include_collaboration_mode_instructions=false "${disable[@]}" \
@@ -173,10 +219,6 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
       { echo "prompt over 120000 bytes, too big for one gentle-shell argument: shorten the packet" >&2; return 2; }
     local tools=(--no-tools)
     [[ -z $repo ]] || tools=(--tools read,grep,find,ls)
-    # An allowlist, because every extension keeps its own transcripts, task records, caches and databases under
-    # agent/ and tower/ (a name-based mask kept missing some): the jail's agent/ is a fresh dir in the member's
-    # scratch with copies of only what a run with extensions off reads; tower/ and tmp/ are empty.
-    # (Binding files one by one over the overlay made Node's reads fail with EACCES.)
     local f
     rm -rf "$d/gs-agent"; mkdir "$d/gs-agent" # fresh for each model of a fallback list
     for f in auth.json models.json settings.json trust.json; do
@@ -184,8 +226,6 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
     done
     extra+=(--bind "$d/gs-agent" "$gs_home/agent")
     for f in tower tmp; do if [ -d "$gs_home/$f" ]; then extra+=(--tmpfs "$gs_home/$f"); fi; done
-    # When $gs_home is symlinked from an isolated account HOME, the generated launcher invokes
-    # absolute paths under the real ~/.gentle-shell/{bin,runtime,versions,current}; bind only those read-only.
     local gs_src=$gs_home
     if [ -L "$gs_home" ]; then gs_src=$(readlink -f "$gs_home"); fi
     if [[ $gs_src != "$gs_home" ]]; then
@@ -198,12 +238,6 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
       --no-mcp --no-themes --offline "${tools[@]}" --system-prompt "$sys" --model "$3" --thinking "$4" "$(cat "$d/prompt.md")"
     ;;
   agy)
-    # Antigravity runs shell commands and writes files without asking in print mode, and its system prompt cannot
-    # be replaced: every tool is denied. No repo mode: headless agy auto-denies a read it would ask for and then
-    # returns an empty answer (shortcut: seniors never use repo mode; add read_file allow rules if a junior does). Its
-    # OAuth token lives in the Secret Service keyring, so the jail gets a D-Bus proxy that talks only to
-    # org.freedesktop.secrets, never the host bus (systemd-run --user). ~/.gemini is a fresh dir in the scratch:
-    # no past conversations, logs or settings.
     unset CODEX_HOME CLAUDE_CONFIG_DIR
     [[ -z $repo ]] || { echo "agy has no repo mode" >&2; return 2; }
     [ "$(wc -c <"$d/prompt.md")" -le 120000 ] ||
@@ -224,7 +258,6 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
       extra+=(--dir "$rt" --bind "$d/bus" "$rt/bus" --bind "$d/gemini" "$HOME/.gemini")
       extra_env=("DBUS_SESSION_BUS_ADDRESS=unix:path=$rt/bus" "XDG_RUNTIME_DIR=$rt")
     elif [[ -f $agy_tok ]]; then
-      # Isolated account HOME without D-Bus: agy keeps its OAuth token in one file; bind only that file.
       mkdir -p "$d/gemini/antigravity-cli"
       extra+=(--bind "$d/gemini" "$HOME/.gemini" --bind "$(readlink -f "$agy_tok")" "$HOME/.gemini/antigravity-cli/antigravity-oauth-token")
     else
@@ -247,7 +280,16 @@ for m in "${names[@]}"; do
   IFS=$'\x1f' read -r name backend model effort focus home <<<"$m"
   d=$work/$i; i=$((i + 1)); mkdir -p "$d"
   # Data first, instructions and focus last: models use the end of a long prompt best.
-  { printf 'Packet:\n'; cat "$packet"; printf '\n'; cat "$prompt"; printf 'YOUR FOCUS: %s\n' "$focus"; } >"$d/prompt.md"
+  {
+    printf 'Packet:\n'
+    cat "$packet"
+    printf '\n'
+    cat "$prompt"
+    if [ "$depth" = deep ]; then
+      printf '\nDEPTH: deep — analyze the curated dossier and path:line evidence thoroughly; reply in 25-35 structured lines with concrete risks, counter-evidence, and an explicit MISSING EVIDENCE section (path or question) if any critical context is absent.\n'
+    fi
+    printf 'YOUR FOCUS: %s\n' "$focus"
+  } >"$d/prompt.md"
   ( IFS=, read -ra models <<<"$model"
     : >"$d/err"
     for mm in "${models[@]}"; do

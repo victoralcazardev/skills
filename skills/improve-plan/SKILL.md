@@ -1,63 +1,63 @@
 ---
 name: improve-plan
-description: "Trigger: improve, iterate, refine, harden or review a plan before implementing it; itera el plan, mejora el plan. Harden an existing plan so it is correct, simple and ready to implement."
+description: "Trigger: improve, iterate, refine, harden or review a plan; itera el plan, mejora el plan. Harden an existing plan into atomic execution waves with verified checks and <220-char handoffs."
 license: Apache-2.0
 metadata:
   author: "victor"
-  version: "1.0"
+  version: "2.0"
 ---
 
 ## Activation Contract
 
-Use when a plan already exists and the user wants it iterated, refined or hardened before implementation, usually in this same session. The plan can be in chat, a plan file, or an `odd/tasks/*.md` feature document. The goal is a plan that is correct, simple, robust, secure, efficient and maintainable, plus a prompt that implements it.
+Use when a plan already exists (in chat, a plan file, or an `odd/tasks/*.md` document) and the user wants it audited, refined, or hardened into the Orchestrator v2 wave schema before implementation.
 
 Use something else when:
-- There is no plan yet: use `write-plan` (or `grill-me` / `to-spec` for a deep interview first).
-- A less capable or unattended executor must follow the plan card by card: finish here, then hand off to `plan-to-execution`.
+- No plan exists yet: `write-plan` (or `grilling` / `grill-me`, if installed, for a deep interview first).
+- A single weaker or local unattended executor needs a standalone ledger and micro-slices: finish hardening here, then run `/plan-to-execution` (user-invoked only).
 
 ## Hard Rules
 
-- Do not edit source code. Write only the plan: update its file in place when it has one, otherwise return it in chat.
-- Check every path, symbol, command and test runner the plan names against the repo. Mark anything you did not check as `unverified`.
-- Keep settled user decisions. Change one only for a correctness or security reason, and say so.
-- Prefer high-impact fixes over cosmetic ones.
-- Add no speculative feature, new dependency, broad refactor or architecture change unless the plan is wrong without it. Justify each one you add.
-- Close every open decision before you write the implementation prompt, so the `/goal` run never has to ask: put all independent questions in one interaction (`AskUserQuestion` when available), then wait. Make conservative assumptions only where no human decision is needed, and list them.
-- Research only for a named uncertainty, through the `internet-scouts` skill. Without internet access, say so and continue.
+- **Plan only, no source edits:** update the plan file in place when it has one; otherwise return the improved plan in chat.
+- **Verify every fact against the repo:** check every path, symbol, command, and test runner named in the plan. Tag every assumption `checked: <evidence>`, `user-stated`, or `unverified`.
+- **Keep settled user decisions:** change one only for a correctness or security reason, and state why.
+- **Prefer high-impact fixes over cosmetic edits:** add no speculative feature, dependency, broad refactor, or architecture change unless the plan fails without it; justify each addition.
+- **Enforce Orchestrator v2 schema:** every task owns 1–3 tightly coupled files (`files`), 1 observable `check` + `done when`, grouped into numbered `[parallel]` (strictly disjoint write-sets, prohibited boundaries where overlap risk exists) or `[serial]` Execution Waves, with an embedded `## Execution Protocol` and `<220`-char single-line handoffs (both `/goal` and plain).
+- **Close every open decision once:** batch all remaining questions (including `human gate` boundaries) into one interaction before emitting the final handoffs, so autonomous runs never need to ask.
+- **Research only named uncertainties** via `internet-scouts` (if installed); without internet access, mark `unverified` and continue.
 
 ## Decision Gates
 
 | Condition | Action |
 | --- | --- |
-| Plan touches high-risk areas (data, auth, contracts, concurrency, deploy) | Add an explicit verification step and a rollback note for each |
-| Executor is a weaker model, a local model, or runs unattended | After this skill, hand off to `plan-to-execution` |
-| Plan is small enough to implement now | Keep the implementation prompt to a few lines |
-| A criterion scores weak after the first pass | Run exactly one more improvement pass on that criterion |
-| Plan is high-risk, ambiguous or hard to reverse and an outside view could change it | Suggest the user run `ask-seniors` (manual-only: spends senior-panel quota) |
-| Plan has several steps and is about to be implemented | Run `ask-juniors` once for a cheap check of missing steps, edge cases and verification |
+| Plan touches high-risk areas (data, auth, contracts, concurrency, deploy, paid runs, external config) | Mark explicit `human gate` tasks and add verification + rollback notes for each |
+| Executor is a single weaker or local unattended model | Finish hardening here, then point the user to `/plan-to-execution` |
+| Plan is small (1–3 files, single `[serial]` wave) | Keep the plan concise in chat and use single-line `<220`-char inline handoffs |
+| Any evaluation criterion scores `weak` after Pass 1 | Run exactly one targeted pass to strengthen that criterion |
+| Plan is high-risk, ambiguous, or hard to reverse | Suggest the user run `/ask-seniors` (manual-only, if installed) |
+| Multi-wave plan is about to be implemented | Run `ask-juniors` once (if installed) for a cheap check of missing steps, edge cases, and checks |
 
 ## Execution Steps
 
-1. **Load.** Read the plan and the nearest `AGENTS.md`/`CLAUDE.md`. Read the code and tests the plan touches. Collect lessons from this session: failures and user corrections.
-2. **Analyze** with [checklist](references/checklist.md). Record each finding with evidence: `path:line` or the plan section.
-3. **Improve.** Fix each finding in the plan:
-   - Make each step explicit and atomic.
-   - Give each step its files, commands or checks, acceptance criteria and doc updates.
-   - Add a precaution wherever a weaker agent could go wrong.
-4. **Evaluate** against the seven criteria in the checklist. Apply the weak-criterion gate.
-5. **Ask.** Collect every decision the plan still leaves open, including the human gates (paid runs, deploys, changes outside the repo), and ask them all at once. Done when no open question remains.
-6. **Report** with the output contract.
+1. **Load.** Read the plan, nearest `AGENTS.md`/`CLAUDE.md`, and the code and tests the plan touches. Collect session lessons (failures and user corrections).
+2. **Analyze** with [checklist](references/checklist.md). Record every finding with concrete evidence (`path:line` or plan section), including v2 schema gaps (oversized tasks, overlapping `[parallel]` write-sets, missing `## Execution Protocol`, unmarked human gates or assumptions).
+3. **Improve.** Update the plan to the Orchestrator v2 schema:
+   - Split oversized steps into atomic tasks (1–3 tightly coupled files, explicit `files`, `check`, `done when`, optional `Prohibited` / `Precaution` / `Human gate`).
+   - Organize tasks into numbered `[parallel]` (disjoint write-sets) and `[serial]` waves.
+   - Embed `## Execution Protocol` from [template](assets/output.md) (localizing the 2-line visible progress labels to the user's language).
+4. **Evaluate** against the seven criteria in [checklist](references/checklist.md). Apply the weak-criterion gate.
+5. **Ask.** Collect every open decision (including `human gate` tasks) and ask them all in one batch. Wait until no open decision remains.
+6. **Report** using [template](assets/output.md).
 
 ## Output Contract
 
-Use [template](assets/output.md). Give the improved plan, the changes with their reasons, the assumptions, the decisions taken and the criteria scorecard. Then end with:
+Use [template](assets/output.md). Return the improved plan, changes table with evidence, labeled assumptions (`checked: <evidence>` | `user-stated` | `unverified`), decisions taken, criteria scorecard, and end with:
 
-1. A summary in four short, plain lines: what we are doing, the whole plan, what is left to do, and the benefits.
-2. A short implementation prompt that starts with `/goal ` (a persistent objective that runs without interruption in Claude Code, omp and Gentle Shell) for a new session; that agent leads the work as orchestrator and reports after each step (shape in the template).
+1. A 4-line plain summary in the user's language: what we are doing, the whole plan, what is left, and the benefits.
+2. Both `<220`-char single-line implementation handoffs (`/goal` and plain), omitting redundant repo path and `Read AGENTS.md` boilerplate.
 
-Write the plan and the prompt in English. Write the summary in the user's language.
+Write the plan and handoffs in English (setting the 2-line progress update language `<lang>` to the user's language); write the 4-line summary in the user's language.
 
 ## References
 
-- [checklist](references/checklist.md): analysis lenses and the seven evaluation criteria.
-- [template](assets/output.md): report layout and implementation prompt shape.
+- [checklist](references/checklist.md): analysis lenses, Orchestrator v2 schema audit checks, and seven evaluation criteria.
+- [template](assets/output.md): report layout, embedded `## Execution Protocol`, and `<220`-char handoff shapes.

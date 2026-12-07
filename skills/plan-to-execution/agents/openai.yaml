@@ -1,5 +1,5 @@
 interface:
   display_name: "Plan to Execution"
-  short_description: "Break a software plan into small verified work units for a weaker or unattended executor"
+  short_description: "User-invoked breakdown into a standalone ledger and micro-slices for a single weaker or local unattended executor"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

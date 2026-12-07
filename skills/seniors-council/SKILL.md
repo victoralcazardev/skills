@@ -1,55 +1,37 @@
 ---
 name: seniors-council
-description: "Blind senior-panel review plus one evidence-backed rebuttal round per senior; unresolved holds go to the user."
+description: "Evidence-first blind senior panel plus scout-verified evidence fetch and one stateless rebuttal round; unresolved holds go to the user."
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
   author: victor
-  version: "1.1"
+  version: "2.0"
 ---
 
 ## Activation Contract
 
-Run only when the user invokes this skill. It is `ask-seniors` plus one exchange: you check the seniors' points
-against what you can verify, object with evidence, and each senior concedes, holds or revises. Use it when a
-senior's point could flip a high-stakes decision and you hold evidence the senior could not see; for a plain
-second opinion, `ask-seniors` costs half. Same members, quotas and gates as `ask-seniors`: read its `SKILL.md`
-first and follow it for round 1.
-
-Why one round and not a debate: more discussion rounds lower accuracy, debate adds little over independent answers,
-and models cave to bare pushback on judgment calls but rarely to verifiable evidence. The value is a senior
-defending a point against evidence, nothing else.
+Run only when the user invokes this skill. It implements **Evidence-First Council**: a curated raw-evidence dossier (Phase 0), a blind senior panel (Round 1), targeted scout fetching of any missing evidence seniors request (Phase 1.5), and one stateless evidence-backed rebuttal round per objected senior (Round 2). Use it when a high-stakes decision could flip on verifiable facts; for a plain second opinion, `ask-seniors` costs half. Same pool, quotas, family weighting, and confinement guarantees as `ask-seniors`: read [ask-seniors](../ask-seniors/SKILL.md) first. See [rationale](references/rationale.md) for why this shape outperforms open multi-round debate.
 
 ## Hard Rules
 
-- At most two rounds per invocation: round 1 is `ask-seniors.sh`, round 2 is `scripts/council-reply.sh` once per
-  senior with objections. Never a third round, never a retry; a skipped member stays skipped.
-- Round 2 is stateless and per senior: each sees only its own answer and your objections, never another senior's
-  answer or name. A point of another senior that survived your check enters as your own evidence.
-- An objection carries evidence the senior could not see and stays neutral (`references/reply-packet.md`). Never
-  name the answer you want, never "reconsider" or "the others disagree".
-- No secrets, credentials, private hostnames, logs or long code in any packet.
+- At most two model rounds per invocation: Round 1 is `ask-seniors.sh` (typically `--depth deep`), Round 2 is `scripts/council-reply.sh` once per senior with objections or requested evidence. Never a third round, never a retry; a skipped member stays skipped.
+- Round 2 is stateless and per senior: each sees only the Round 1 packet, its own Round 1 answer, newly fetched `path:line` evidence (Phase 1.5), and your neutral objections — never another senior's answer or name. Another senior's verified point enters strictly as your own evidence.
+- An objection carries verifiable evidence the senior could not see and stays neutral ([reply packet](references/reply-packet.md)). Never name the answer you want, never write "reconsider" or "the others disagree".
+- **Family weighting:** Two models from the same provider count as **1 provider family**. Never treat same-family agreement as multi-family consensus.
+- Confinement is mandatory (`bwrap` required; `consult.sh` exits `2` if absent). No secrets, credentials, private hostnames, or raw logs in any packet.
 
 ## Decision Gates
 
-**Conflict ledger.** Before choosing objections, list every verified conflict that could reverse the decision:
-between seniors, between a senior and you, including conflicts against your preferred option. Each entry ends in
-exactly one place: an objection, or **For you** in the report. Nothing on it is dropped silently, and the
-three-objection cap moves the overflow to **For you**, never out of the report. You are the only filter and
-share a family with one senior; the ledger is what keeps that filter honest.
+**Conflict ledger.** Before choosing objections, list every verified conflict that could reverse the decision: between seniors, between a senior and you, including conflicts against your preferred option. Each entry ends in exactly one place: an objection, or **For you** in the report. Nothing is dropped silently; any overflow past 3 objections per senior goes to **For you**.
 
-**Object gate.** Object to a senior's line only when it rests on a factual premise you hold evidence against
-(repository fact, measurement, source) and the line could change the decision. A pure judgment or value
-trade-off is never objected to: models cave on those 34-66% of the time, so a concession there means nothing.
-It goes to **For you** with both positions. No objection for a senior: it gets no round 2. Empty ledger: stop
-after round 1 and report as `ask-seniors` does.
+**Object gate.** Send Round 2 to a senior only when (a) a line rests on a factual premise you hold verifiable evidence against (repository `path:line`, measurement, primary source) and could change the decision, OR (b) the senior requested concrete `MISSING_EVIDENCE` in Round 1 that you fetched in Phase 1.5 and that bears on the decision. Never object to a pure judgment or value trade-off (models cave 34–66% of the time on bare judgment pushback): send judgment splits straight to **For you** with both positions. Empty ledger and no decision-changing missing evidence: stop after Round 1 and report as `ask-seniors` does.
 
-**Hold gate.** After round 2, per objection:
+**Hold gate.** After Round 2, per objection:
 
 | Senior's answer | Action |
 | --- | --- |
 | `CONCEDE` | Drop the point; read the senior's re-issued verdict for what moved. |
-| `REVISED` | Apply `ask-seniors`' accept gate to the revised point. |
+| `REVISED` | Apply `ask-seniors`' family weighting and accept gate to the revised point. |
 | `HOLD` without a concrete failure mode | Your evidence stands; reject the point and list it under **Rejected**. |
 | `HOLD` with a concrete failure mode you still dispute | Ask the user (below); never decide it yourself. |
 | `MISSING` | Note it; do not rerun. |
@@ -57,37 +39,38 @@ after round 1 and report as `ask-seniors` does.
 
 ## Execution Steps
 
-1. **Round 1.** Follow `ask-seniors` steps 1-3: own verdict first, packet, `ask-seniors.sh <packet>`.
-2. **Check.** Verify each FATAL, ONE_CHANGE and ANSWERS line against the repository and sources you can reach.
-   Write the conflict ledger, apply the object gate, and write one reply packet per objected senior in a temp
-   file (`mktemp`), following `references/reply-packet.md`.
-3. **Round 2.** Run `<skill dir>/scripts/council-reply.sh <senior> <reply-packet>` for each, all in one turn
-   (up to 5 minutes each).
-4. **Settle.** Apply the hold gate. For every disputed `HOLD`, ask the user with the interactive question tool:
-   the senior's point and failure mode, your evidence, the pros and cons of each side, your recommendation and
-   why. One question per dispute, batched in one call.
-5. **Report**, then continue the user's task with the settled plan.
+1. **Phase 0 — Evidence-first dossier.** Write your own one-line verdict privately first. Then dispatch parent scouts (`repo-scouts` / `internet-scouts` if available, else targeted parent reads) to assemble a curated **3–4k token dossier** with **raw `path:line` excerpts** (code, schemas, configs, measurements — not only paraphrased summaries). Fill `../ask-seniors/references/packet.md` into a temp file (`mktemp`), omitting your own verdict.
+2. **Round 1 — Blind review.** Run `../ask-seniors/scripts/ask-seniors.sh --depth deep <packet>` (or `standard` for smaller decisions; add `--with-repo[=<dir>]` only when tool-capable seniors must browse directly). Collect every member's answer and any `MISSING_EVIDENCE` requests.
+3. **Phase 1.5 — Scout evidence fetch & verification.** Before drafting objections, use parent scouts (or targeted reads) to:
+   - Fetch every concrete `MISSING_EVIDENCE` file/line or question seniors requested in Round 1.
+   - Independently verify every `FATAL`, `ONE_CHANGE`, and `ANSWERS` claim against the real repo or primary sources.
+   Build the conflict ledger, apply the object gate, and write one reply packet per objected/evidence-updated senior (`mktemp`) following `references/reply-packet.md`.
+4. **Round 2 — Stateless rebuttal.** Run `<skill dir>/scripts/council-reply.sh --depth deep <senior> <reply-packet>` for each selected senior, all in one turn (up to 5 minutes each).
+5. **Settle.** Apply the hold gate and family weighting. For every disputed `HOLD` with a concrete failure mode, ask the user with the interactive question tool (or direct structured question): the senior's point and failure mode, your verified evidence, pros/cons of each side, and your recommendation. Batch disputes into one interaction.
+6. **Report**, then continue the user's task with the settled plan.
 
 ## Output Contract
 
 ```markdown
 **My verdict (before reading):** <one line>
 **Round 1:** <one line per member of the active seniors pool: compact output, or "skipped: <reason>">
+**Phase 1.5 evidence fetched:** <raw path:line or sources fetched for Round 1 requests/checks, or "none">
 **Objections:** <O<n> to <member>: the line, your evidence in one line>, or "none"
 **Round 2:** <O<n>: CONCEDE|HOLD|REVISED|MISSING - reason>, plus each senior's NEW and re-issued VERDICT, FATAL and ONE_CHANGE lines
-**Accepted:** <change (who): why>
-**Rejected:** <change (who): why>
+**Accepted:** <change (who / family): why>
+**Rejected:** <change (who / family): why>
 **For you:** <disputed holds asked and the answer; judgment conflicts with both positions; ledger overflow>, or "none"
 **Tokens:** <usage lines from stderr of both rounds>
 ```
 
 ## Setup
 
-Nothing beyond `ask-seniors`' setup: same pool (`~/.config/skills/seniors-pool.tsv`, falling back to `../ask-seniors/references/pool.example.tsv`), runner and jail.
+Uses the same personal pool as `ask-seniors`: run `/setup-skills` to configure `~/.config/skills/seniors-pool.tsv` (falls back to `../ask-seniors/references/pool.example.tsv`). Requires `ask-seniors` installed alongside `seniors-council` (shared `consult.sh` runner).
 
 ## References
 
-- [reply packet](references/reply-packet.md): round-2 objection packet schema and neutrality rules.
+- [rationale](references/rationale.md): why evidence-first dossiers, Phase 1.5 fetches, single-round rebuttals, and family weighting work.
+- [reply packet](references/reply-packet.md): round-2 objection + fetched-evidence packet schema and neutrality rules.
 - [reply prompt](references/reply-prompt.md): round-2 rebuttal instructions.
-- [ask-seniors](../ask-seniors/SKILL.md): round-1 workflow, gates, and output contract.
-- [setup](../ask-seniors/references/setup.md): pool lookup, per-backend login, jail, and timeout setup.
+- [ask-seniors](../ask-seniors/SKILL.md): round-1 workflow, family weighting, gates, and output contract.
+- [setup](../ask-seniors/references/setup.md): `/setup-skills`, pool lookup, `--depth`/`--with-repo`, logins, and `bwrap` jail.

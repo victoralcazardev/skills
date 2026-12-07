@@ -1,5 +1,5 @@
 interface:
   display_name: "Improve Plan"
-  short_description: "Analyze and harden an existing plan so it is correct, simple, and ready to implement"
+  short_description: "Audit and harden an existing plan into atomic execution waves with verified checks and <220-char handoffs"
 policy:
   allow_implicit_invocation: true

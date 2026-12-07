@@ -1,0 +1,22 @@
+{
+  "name": "skills",
+  "version": "1.0.0",
+  "description": "Harness-agnostic, evidence-first agent skills: parallel scouts, Orchestrator v2 wave planning, jailed multi-model panels, hardening, knowledge routing, and experimental Linux/git session workflows.",
+  "author": {
+    "name": "Victor Alcazar",
+    "url": "https://github.com/victoralcazardev"
+  },
+  "homepage": "https://github.com/victoralcazardev/skills",
+  "repository": "https://github.com/victoralcazardev/skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "planning",
+    "multi-model",
+    "code-review",
+    "hardening"
+  ],
+  "skills": "./skills"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "victoralcazardev-skills",
+  "owner": {
+    "name": "Victor Alcazar",
+    "url": "https://github.com/victoralcazardev"
+  },
+  "metadata": {
+    "description": "Harness-agnostic, evidence-first agent skills for planning, research, jailed multi-model review panels, hardening, and session lifecycle.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "skills",
+      "source": "./",
+      "description": "14 harness-agnostic agent skills (scouts, Orchestrator v2 wave planning, jailed multi-model panels, hardening, knowledge routing, /setup-skills, and experimental Linux/git session workflows).",
+      "version": "1.0.0",
+      "author": {
+        "name": "Victor Alcazar"
+      },
+      "license": "Apache-2.0"
+    }
+  ]
+}

@@ -2,21 +2,26 @@
 
 ````markdown
 ## Improved plan
-<the full plan, or "updated in <path>" plus a short outline>
+<the full plan, or "updated in <path>" plus a concise wave outline>
 
-Write each step as:
-N. <action> | files: <paths> | check: <command or observable result> | done when: <acceptance>
-   Precaution: <only where a weaker agent could go wrong>
+Format the plan with the Orchestrator v2 schema:
+- Embed `## Execution Protocol` (exact block below).
+- Group tasks under `### Wave N \`[parallel]\` — <title>` (strictly disjoint write-sets) or `### Wave N \`[serial]\` — <title>`.
+- Write each atomic task (1–3 tightly coupled files) as:
+  - [ ] **N. <Action>** | files: `<1–3 paths>` | check: `<command or observable check>` | done when: <observable acceptance>
+    - Prohibited: <sibling write-sets or protected paths; omit if obvious>
+    - Precaution: <only where an executor could go wrong; omit if none>
+    - Human gate: <omit unless explicit user confirmation is required>
 
 ## Changes
 | # | Finding (evidence) | Change | Impact |
 | --- | --- | --- | --- |
 
 ## Assumptions
-- <assumption> (unverified | user-stated | checked: <evidence>)
+- <assumption> (checked: <evidence> | user-stated | unverified)
 
 ## Decisions taken
-- <each decision the user made in the Ask step, so the `/goal` run needs no question; otherwise "none">
+- <each decision settled in the Ask step so autonomous runs need no questions; otherwise "none">
 
 ## Criteria
 | Criterion | Score | Evidence |
@@ -25,27 +30,33 @@ N. <action> | files: <paths> | check: <command or observable result> | done when
 ## Summary
 <four short plain lines in the user's language: what we are doing, the whole plan, what is left, the benefits>
 
-## Implementation prompt
+## Implementation handoffs
+**With `/goal` (autonomous — Antigravity, Gentle Shell, `omp`, Codex):**
 ```text
-<filled implementation prompt, shape below>
+/goal Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
+```
+
+**Plain / without `/goal` (supervised — Claude Code, Cursor, or direct run):**
+```text
+Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
 ```
 ````
 
-Implementation prompt shape. Fill every placeholder and keep it under about 25 lines. It starts with `/goal ` so
-the whole implementation runs as one uninterrupted phase, and the new session leads the work as orchestrator, so
-the user never has to add either by hand. For a plan small enough to implement now (decision gate), drop the
-orchestrator, worktree and subagent lines.
+## Embedded `## Execution Protocol` block (copy into the plan file)
 
-```text
-/goal Repository: <absolute path>. Read <AGENTS.md path> first, then the plan: <path to the plan file, or the numbered steps inline>.
-You are the orchestrator and lead of this work: run the plan step by step and verify every result. Launch writer subagents in parallel only when two or more units have files that do not overlap and each is several minutes of work; give mapping and research to a read-only explore subagent; otherwise do the work yourself.
-Check the real state first: `git status --short` and `git log --oneline -15`. If the plan disagrees with the repo, the repo wins: note the difference in the plan before continuing.
-Work in a new worktree from <default branch>. Give each subagent absolute worktree paths, the plan path and its step.
-Goal: <one sentence>.
-Constraints: <settled decisions, files out of scope, no new dependencies unless listed>.
-All decisions are taken; do not ask me questions. Human gates: <paid runs, deploys, changes outside the repo such as global agent/user config directories; or "none">: mark that step waiting-human, skip it and continue with the rest.
-Do the steps in order. After each step, run <check command>, confirm <expected result> and record it in the plan. Then give me a report of two or three short lines in <user language>: what is done, the check result, what comes next; after each phase, one line on where the whole plan stands.
-If a check fails twice, or a step needs a decision the plan does not make, end the goal as blocked and report why.
-Done when: <global acceptance criteria>.
-Report: the changed files, the checks you ran with their real results, and anything left pending.
+```markdown
+## Execution Protocol
+
+- **Wave execution:** Execute waves in order. For every `[parallel]` wave, launch all tasks in that wave simultaneously in a single turn using one subagent per task, passing each subagent its exact write-set, prohibited paths, and acceptance check. Run `[serial]` wave tasks directly.
+- **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
+  - `Hecho: <wave y tareas> — <resultado/check>` (or localized equivalent, e.g. `Done: <wave and tasks> — <result/check>`)
+  - `Siguiente: <próxima wave o fin>` (or localized equivalent, e.g. `Next: <next wave or done>`)
+- **Stop & human gates:** Stop as blocked if any check fails twice or an unplanned decision arises. Pause for explicit user confirmation at any task marked `human gate`.
+- **Repo & state:** Read the nearest `AGENTS.md` / `CLAUDE.md` and check `git status --short` before Wave 1; if the repo disagrees with the plan, the repo wins (note the delta in the plan before editing).
 ```
+
+## Handoff rules
+
+- Both handoffs MUST stay **one single line and `<220` chars**.
+- Omit redundant repository paths and `Read AGENTS.md` boilerplate — those belong in `## Execution Protocol` inside the plan file.
+- Replace `docs/plans/<slug>.md` with the actual plan path (or `the plan above` for a small inline chat plan) and `<lang>` with the user's language.

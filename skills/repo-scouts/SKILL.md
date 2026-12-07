@@ -4,7 +4,7 @@ description: "Trigger: explore the repo, map the codebase, trace callers, lanza 
 license: Apache-2.0
 metadata:
   author: "victor"
-  version: "1.0"
+  version: "2.0"
 ---
 
 ## Activation Contract
@@ -14,7 +14,7 @@ Fire when the user asks to explore or map a codebase area, or when a task (`writ
 Use something else when:
 - You already know the 1–3 files to read or one grep answers the question: read them directly instead of paying subagent startup latency.
 - You need external docs, versions, or web facts: `internet-scouts`.
-- You want an architectural deepening audit: `improve-codebase-architecture`.
+- You want an architectural deepening audit: use an architecture-review skill (if available) instead.
 
 ## Hard Rules
 
@@ -22,7 +22,7 @@ Use something else when:
 - **Disjoint boundaries:** give every scout a non-overlapping folder, layer, or question using [scout-brief](assets/scout-brief.md); never send two scouts to read the same area.
 - **Facts with `path:line`, never raw dumps:** scouts return compact verified findings (`path:line`, symbols, contracts, callers, tests, unknowns) — never whole files and never code proposals.
 - **Verify before acting:** cheap models can misparaphrase subtle conditions; open the exact `path:line` cited by a scout before editing code or making a critical decision.
-- **No delegation available:** inspect inline with targeted `rg`/file reads and keep notes compact.
+- **No delegation available:** follow the inline fallback in [harness](references/harness.md) — batch targeted read-only searches/reads directly in the parent and keep notes compact.
 
 ## Decision Gates
 
