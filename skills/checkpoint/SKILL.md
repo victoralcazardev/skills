@@ -3,7 +3,7 @@ name: checkpoint
 description: "Trigger: running out of tokens, quota or context; strategic stop; seguimos mañana; me voy a dormir; punto de control. Measure remaining quota, save work and hand off a resume prompt (Linux / experimental)."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "1.1"
   status: "Linux / experimental"
 ---

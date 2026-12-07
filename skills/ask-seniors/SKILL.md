@@ -4,7 +4,7 @@ description: "One blind evidence-first review of a high-stakes plan by strong mo
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: victor
+  author: "Victor Alcazar"
   version: "2.2"
 ---
 

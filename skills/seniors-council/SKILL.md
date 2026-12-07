@@ -4,7 +4,7 @@ description: "Evidence-first blind senior panel plus scout-verified evidence fet
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: victor
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

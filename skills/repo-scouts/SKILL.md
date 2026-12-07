@@ -3,7 +3,7 @@ name: repo-scouts
 description: "Trigger: explore the repo, map the codebase, trace callers, lanza scouts en el repo, entiende cómo funciona, /repo-scouts. Cheap read-only scouts map code in parallel and return path:line facts to keep the orchestrator's context clean."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

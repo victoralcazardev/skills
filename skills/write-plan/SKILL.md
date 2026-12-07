@@ -3,7 +3,7 @@ name: write-plan
 description: "Trigger: plan, design an implementation plan, planifica, diseña un plan, /write-plan. Explore the repo, clarify decisions, and write a wave-based executable plan before editing code."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

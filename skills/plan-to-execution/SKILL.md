@@ -4,7 +4,7 @@ description: "User-invoked breakdown of a hardened plan into a standalone ledger
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

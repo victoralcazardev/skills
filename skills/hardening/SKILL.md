@@ -3,7 +3,7 @@ name: hardening
 description: "Trigger: harden, improve, audit or clean up existing code or a feature; hazlo mejor, mejora este código. Audit, propose fixes, then apply small ones or plan large ones."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

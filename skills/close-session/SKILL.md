@@ -4,7 +4,7 @@ description: "Close a solo-dev session (Linux / experimental): verify, review, c
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: victor
+  author: "Victor Alcazar"
   version: "3.0"
   status: "Linux / experimental"
 ---

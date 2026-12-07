@@ -3,7 +3,7 @@ name: document-knowledge
 description: "Trigger: after research, a decision with alternatives, a hard-won gotcha, or when the user repeats context; /document-knowledge. Persist non-derivable project knowledge into the repo's canonical docs."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-14-10b981.svg)](#skills-catalog)
 [![Harnesses](https://img.shields.io/badge/harnesses-Claude%20%7C%20Codex%20%7C%20Antigravity%20%7C%20Gentle%20Shell%20%7C%20OpenCode%20%7C%20omp%20%7C%20Cursor-6366f1.svg)](#harness-compatibility)
-[![Offline Tests](https://img.shields.io/badge/tests-offline%20verified-22c55e.svg)](#development--testing)
+[![CI](https://github.com/victoralcazardev/skills/actions/workflows/ci.yml/badge.svg)](https://github.com/victoralcazardev/skills/actions/workflows/ci.yml)
 
 *Research faster · Plan in parallel waves · Consult jailed multi-model panels · Harden & document · Close sessions safely*
 
@@ -157,7 +157,7 @@ This repository ships [`.claude-plugin/marketplace.json`](.claude-plugin/marketp
 
 ```bash
 claude plugin marketplace add victoralcazardev/skills
-claude plugin install skills@victoralcazardev-skills
+claude plugin install evidence-first-skills@victoralcazardev-skills
 ```
 
 ### Option 3 — Manual / Pinned Git Checkout (Recommended for headless nodes & dotfiles)
@@ -167,7 +167,7 @@ git clone https://github.com/victoralcazardev/skills.git ~/src/skills
 ~/src/skills/scripts/link-skills.sh            # links into ~/.agents/skills (+ ~/.claude/skills & ~/.gemini/config/skills if present)
 ```
 
-For headless nodes or reproducible environments, pin an exact tag or commit SHA (`git checkout --detach v1.0.0`) rather than running unpinned package installs.
+For headless nodes or reproducible environments, pin an exact tag or commit SHA (`git checkout --detach v1.1.0`) rather than running unpinned package installs.
 
 ---
 
@@ -216,4 +216,4 @@ bash tests/check-skills.sh     # skill metadata, link integrity, invocation sync
 ./scripts/link-skills.sh --dry-run --prune
 ```
 
-See [`SCOPE.md`](SCOPE.md) for explicit scope boundaries, non-goals, and empirical spike records. Licensed under [Apache-2.0](LICENSE).
+See [`SCOPE.md`](SCOPE.md) for explicit scope boundaries, non-goals, and packaging notes. Security reports: [`SECURITY.md`](SECURITY.md). Licensed under [Apache-2.0](LICENSE).

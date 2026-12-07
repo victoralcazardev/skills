@@ -3,7 +3,7 @@ name: internet-scouts
 description: "Trigger: a plan or decision lacks outside context, or picks tools, models, versions or settings that may have changed; busca en internet, investiga, mejores prácticas, contrasta. Cheap scouts bring date-checked, sourced web evidence."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

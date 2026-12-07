@@ -16,9 +16,9 @@ Never include: secrets, credentials, private hostnames, personal data, raw logs,
 ## Example
 
 ```text
-GOAL: ask-juniors runs its members on Gentle Shell instead of omp.
-ACCEPTANCE_CRITERIA: tests/consult.sh and tests/consult-edge.sh pass; a live run gets an answer from every member.
-CHANGE: consult.sh backend omp -> gs (gentle-shell -- -p, everything optional off); pool.example.tsv uses gs.
-FILES: skills/ask-seniors/scripts/consult.sh, skills/ask-juniors/references/pool.example.tsv, tests/consult.sh
-KNOWN_GAPS: Gentle Shell reports no token usage in text mode.
+GOAL: the export command writes CSV with a header row.
+ACCEPTANCE_CRITERIA: tests/export.sh passes; an empty table exports only the header; existing JSON export is unchanged.
+CHANGE: src/export.py gains a csv writer behind --format csv; docs/cli.md documents the flag.
+FILES: src/export.py, src/cli.py, tests/export.sh, docs/cli.md
+KNOWN_GAPS: no streaming for very large tables yet.
 ```

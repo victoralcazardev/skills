@@ -3,7 +3,7 @@ name: ask-juniors
 description: "Trigger: /ask-juniors, ask the juniors, cheap outside check, at the end of a plan or milestone. Several cheap models critique a plan or diff in parallel inside a read-only jail; the parent verifies and applies."
 license: Apache-2.0
 metadata:
-  author: victor
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

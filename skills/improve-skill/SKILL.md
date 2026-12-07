@@ -4,7 +4,7 @@ description: "Diagnose and fix a SKILL.md after a real failure or repeated user 
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 

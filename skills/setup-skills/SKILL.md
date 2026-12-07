@@ -4,7 +4,7 @@ description: "Trigger: /setup-skills, configure skills, set up pools or preferen
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "1.0"
 ---
 

@@ -3,7 +3,7 @@ name: improve-plan
 description: "Trigger: improve, iterate, refine, harden or review a plan; itera el plan, mejora el plan. Harden an existing plan into atomic execution waves with verified checks and <220-char handoffs."
 license: Apache-2.0
 metadata:
-  author: "victor"
+  author: "Victor Alcazar"
   version: "2.0"
 ---
 
