@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # check() evaluates single-quoted assertion expressions by design
 # Offline test of the consultant runner (skills/ask-seniors/scripts/consult.sh) with fake codex, claude,
 # gentle-shell and agy CLIs: pool order, one focus per member, blind prompts, skipped members, bad arguments,
 # the repo jail (what each member can see and write), config pool lookup, --pool override, and all wrappers.
@@ -100,6 +101,7 @@ export XDG_CONFIG_HOME="$t/empty-xdg"
 unset SKILLS_CONFIG_DIR
 start=$SECONDS
 rc=0; "$run" "$t/pool.tsv" "$t/prompt.md" "$t/packet" >"$t/out" 2>"$t/err" || rc=$?
+# shellcheck disable=SC2034  # used inside check() eval expressions
 out=$(cat "$t/out")
 check "exit 0 with failing members (got $rc)" '[ $rc = 0 ]'
 check "parallel: slow member does not add up (took $((SECONDS - start))s)" '[ $((SECONDS - start)) -le 4 ]'
@@ -150,6 +152,7 @@ if command -v bwrap >/dev/null; then
   rc=0; HOME=$t/home CONSULT_FAKE_PROBE=$probe CONSULT_REPO=$t/repo "$run" "$t/repo.tsv" "$t/prompt.md" "$t/packet" >"$t/out6" 2>"$t/err6" || rc=$?
   check "repo mode: exit 0 (got $rc: $(tail -1 "$t/err6"))" '[ $rc = 0 ]'
   check "repo mode: gs gets read-only tools" 'grep -q "^gs prov/j high tools=read,grep,find,ls diff=0 depth=0 |" "$t/out6"'
+  # shellcheck disable=SC2034  # used inside check() eval expressions
   seen="cwd=$t/repo marker=REPO-OK write=no canary=hidden homecanary=hidden .env=hidden"
   check "repo mode: gs reads the repo and its own home only, cannot write" 'grep -qxF "seen: $seen auth.json=hidden gsmark=GS-X" "$t/out6"'
   check "repo mode: codex reads the repo and its own home only, cannot write" 'grep -qxF "seen: $seen auth.json=AUTH-X gsmark=hidden" "$t/out6"'
@@ -170,7 +173,9 @@ fi
 
 # Bad arguments: exit 2, a message, nothing on stdout, no member launched.
 bad() { # <label> <expected stderr> <env assignment or ""> <args...>
+  # shellcheck disable=SC2034  # msg is read inside check() eval expression
   local label=$1 msg=$2 envset=$3 rc=0; shift 3
+  # shellcheck disable=SC2086  # envset intentionally word-splits (empty or KEY=VAL)
   env $envset "$run" "$@" >"$t/bo" 2>"$t/be" || rc=$?
   check "$label: exit 2" '[ $rc = 2 ] && [ ! -s "$t/bo" ] && grep -qF "$msg" "$t/be"'
 }

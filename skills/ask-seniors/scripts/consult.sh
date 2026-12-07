@@ -218,7 +218,7 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
     [ "$(wc -c <"$d/prompt.md")" -le 120000 ] ||
       { echo "prompt over 120000 bytes, too big for one gentle-shell argument: shorten the packet" >&2; return 2; }
     local tools=(--no-tools)
-    [[ -z $repo ]] || tools=(--tools read,grep,find,ls)
+    [[ -z $repo ]] || tools=(--tools "read,grep,find,ls")
     local f
     rm -rf "$d/gs-agent"; mkdir "$d/gs-agent" # fresh for each model of a fallback list
     for f in auth.json models.json settings.json trust.json; do
@@ -242,7 +242,7 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
     [[ -z $repo ]] || { echo "agy has no repo mode" >&2; return 2; }
     [ "$(wc -c <"$d/prompt.md")" -le 120000 ] ||
       { echo "prompt over 120000 bytes, too big for one agy argument: shorten the packet" >&2; return 2; }
-    local deny='"command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"' px= rc=0
+    local deny='"command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"' px='' rc=0
     local st='{"toolPermission":"strict","permissions":{"deny":['"$deny"']}}' rt
     local agy_tok=${AGY_TOKEN_FILE:-$HOME/.gemini/antigravity-cli/antigravity-oauth-token}
     rt=/run/user/$(id -u)

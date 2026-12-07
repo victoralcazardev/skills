@@ -62,7 +62,8 @@ rm "$t/bin/fake"
 printf 'Review.\n' >"$t/prompt"; printf 'GOAL: isolation\n' >"$t/packet"
 
 # An unrelated credential in the orchestrator's environment, and a host session bus address.
-export CONSULT_OTHER_TOKEN=other-canary DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+uid=$(id -u)
+export CONSULT_OTHER_TOKEN=other-canary DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus"
 fail=0
 expect() { grep -qxF "$1" "$t/out" || { echo "FAIL $2: want '$1'"; sed 's/^/  | /' "$t/out"; fail=1; }; }
 

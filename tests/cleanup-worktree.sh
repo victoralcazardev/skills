@@ -101,6 +101,7 @@ fi
 
 fail=0
 run() { set +e; out=$("$clean" "$t/main" "$@" 2>&1); rc=$?; set -e; }
+# shellcheck disable=SC2001  # multiline prefixing is clearer with sed
 check() { "$@" || { echo "FAIL: $*"; [ -z "${out-}" ] || sed 's/^/  out: /' <<<"$out"; fail=1; }; }
 exact() { # exact <name> <want lines>
   local name=$1 want=$2
