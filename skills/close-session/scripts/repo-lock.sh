@@ -4,7 +4,9 @@
 #   repo-lock.sh acquire <repo-path> [--pid <live-pid> | <lease-token>] [timeout-seconds]
 #   repo-lock.sh release <repo-path> <owner-id>
 # Prints "<owner-id>" on stdout on acquire.
-# Stale locks (older than STALE_LOCK_SECONDS, default 1800, or dead --pid) are reclaimed atomically via mv.
+# Stale locks (older than REPO_LOCK_STALE_S, default 1800, dead --pid, or
+# missing metadata older than REPO_LOCK_META_GRACE_S, default 5) are reclaimed
+# under a short-lived reclaim mutex via atomic rename.
 set -euo pipefail
 [ $# -ge 2 ] || { echo "usage: repo-lock.sh acquire|release <repo-path> [--pid <pid>|<owner>] [timeout-s]" >&2; exit 2; }
 action=$1 repo=$2; shift 2
@@ -16,14 +18,48 @@ elif [ $# -ge 1 ]; then
   owner=$1; shift
 fi
 [ $# -eq 0 ] || timeout=$1
-stale_after=${STALE_LOCK_SECONDS:-1800}
+stale_after=${STALE_LOCK_SECONDS:-${REPO_LOCK_STALE_S:-1800}}
+meta_grace=${REPO_LOCK_META_GRACE_S:-5}
+reclaim_after=${REPO_LOCK_RECLAIM_STALE_S:-$meta_grace}
+poll=${REPO_LOCK_POLL_S:-2}
 
 common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
 lock="$common/close-session.lock"
 meta="$lock/owner"
+reclaim="$lock.reclaim"
+
+reclaim_held=0
+current_tmp=""
+cleanup() {
+  if [ -n "$current_tmp" ]; then rm -f "$current_tmp" 2>/dev/null || true; fi
+  if [ "$reclaim_held" = 1 ]; then
+    rmdir "$reclaim" 2>/dev/null || true
+    reclaim_held=0
+  fi
+}
+trap cleanup EXIT
+
+dir_age() {
+  local m now
+  now=$(date +%s)
+  if m=$(stat -c %Y "$1" 2>/dev/null); then
+    :
+  elif m=$(stat -f %m "$1" 2>/dev/null); then
+    :
+  else
+    return 1
+  fi
+  echo $((now - m))
+}
 
 is_stale() {
-  [ -f "$meta" ] || return 1
+  [ -d "$lock" ] || return 1
+  if [ ! -f "$meta" ]; then
+    local age
+    age=$(dir_age "$lock") || return 1
+    [ "$age" -ge "$meta_grace" ] && return 0
+    return 1
+  fi
   local pid ts now
   pid=$(awk -F= '$1=="pid"{print $2}' "$meta" 2>/dev/null || true)
   ts=$(awk -F= '$1=="ts"{print $2}' "$meta" 2>/dev/null || true)
@@ -37,12 +73,61 @@ is_stale() {
   return 1
 }
 
-reclaim_stale() {
-  # Atomic rename avoids TOCTOU race where two waiters delete a freshly acquired lock.
-  local graveyard="${lock}.stale.$$"
-  if mv "$lock" "$graveyard" 2>/dev/null; then
-    rm -rf "$graveyard" 2>/dev/null || true
+acquire_reclaim_mutex() {
+  if mkdir "$reclaim" 2>/dev/null; then
+    reclaim_held=1
+    return 0
   fi
+  local age
+  age=$(dir_age "$reclaim") || return 1
+  if [ "$age" -ge "$reclaim_after" ]; then
+    local dead_reclaim="${reclaim}.stale.$$"
+    if mv "$reclaim" "$dead_reclaim" 2>/dev/null; then
+      rm -rf "$dead_reclaim" 2>/dev/null || true
+    fi
+  fi
+  return 1
+}
+
+release_reclaim_mutex() {
+  if [ "$reclaim_held" = 1 ]; then
+    rmdir "$reclaim" 2>/dev/null || true
+    reclaim_held=0
+  fi
+}
+
+reclaim_stale() {
+  # Serialize is_stale + rename behind the reclaim mutex, then re-check under
+  # the mutex so two contenders can never steal a freshly acquired lock.
+  is_stale || return 1
+  acquire_reclaim_mutex || return 1
+  local reclaimed=1
+  if [ -d "$lock" ] && is_stale; then
+    local graveyard="${lock}.stale.$$"
+    if mv "$lock" "$graveyard" 2>/dev/null; then
+      rm -rf "$graveyard" 2>/dev/null || true
+      reclaimed=0
+    fi
+  fi
+  release_reclaim_mutex
+  return "$reclaimed"
+}
+
+write_metadata() {
+  # Write to a temp file inside the lock dir, then rename atomically into place
+  # so a partial owner file is never visible to contenders.
+  current_tmp="$lock/.owner.$$"
+  {
+    printf 'owner=%s\n' "$owner"
+    if [ "$pid_mode" = 1 ]; then printf 'pid=%s\n' "$owner"; fi
+    printf 'ts=%s\n' "$(date +%s)"
+  } >"$current_tmp"
+  mv -f "$current_tmp" "$meta"
+  current_tmp=""
+}
+
+lock_owner() {
+  awk -F= '$1=="owner"{print $2}' "$meta" 2>/dev/null || true
 }
 
 case "$action" in
@@ -51,35 +136,39 @@ case "$action" in
     deadline=$(( $(date +%s) + timeout ))
     while true; do
       if mkdir "$lock" 2>/dev/null; then
-        {
-          printf 'owner=%s\n' "$owner"
-          [ "$pid_mode" = 1 ] && printf 'pid=%s\n' "$owner"
-          printf 'ts=%s\n' "$(date +%s)"
-        } >"$meta"
+        write_metadata
         echo "$owner"
         exit 0
       fi
-      if is_stale; then
-        reclaim_stale
+      if reclaim_stale; then
         continue
       fi
       if [ "$(date +%s)" -ge "$deadline" ]; then
-        echo "lock held: $lock (owner: $(tr '\n' ' ' <"$meta" 2>/dev/null || echo unknown))" >&2
+        cur=$(lock_owner)
+        echo "lock held: $lock (owner: ${cur:-unknown})" >&2
         exit 1
       fi
-      sleep 2
+      sleep "$poll"
     done
     ;;
   release)
     [ -n "$owner" ] || { echo "repo-lock: release requires <owner-id>" >&2; exit 2; }
     if [ ! -d "$lock" ]; then exit 0; fi
-    cur=$(awk -F= '$1=="owner"{print $2}' "$meta" 2>/dev/null || true)
-    if [ -z "$cur" ] || [ "$cur" = "$owner" ] || is_stale; then
-      reclaim_stale
-    else
-      echo "refusing to release lock owned by '$cur' (ours: '$owner')" >&2
+    while ! acquire_reclaim_mutex; do
+      sleep 0.05
+    done
+    cur=$(lock_owner)
+    if [ -z "$cur" ] || [ "$cur" != "$owner" ] || [ ! -d "$lock" ]; then
+      release_reclaim_mutex
+      if [ ! -d "$lock" ]; then exit 0; fi
+      echo "refusing to release lock owned by '${cur:-unknown}' (ours: '$owner')" >&2
       exit 1
     fi
+    graveyard="${lock}.stale.$$"
+    if mv "$lock" "$graveyard" 2>/dev/null; then
+      rm -rf "$graveyard" 2>/dev/null || true
+    fi
+    release_reclaim_mutex
     ;;
   *)
     echo "usage: repo-lock.sh acquire|release <repo-path> [--pid <pid>|<owner>] [timeout-s]" >&2
