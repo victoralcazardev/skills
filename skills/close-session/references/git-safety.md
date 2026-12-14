@@ -48,10 +48,14 @@ fi
 
 ## 5. Integrate and push
 
+**Lock protocol (single protocol for direct integration and parent handoff).** Acquire once before `integrate.sh prepare`; never call `acquire` twice (no double acquisition: a second acquire on your own lock blocks until the timeout). Release with a `trap` on `EXIT` so success, failure and abort all release it, and release only the exact owner you hold: `repo-lock.sh release` refuses a mismatched owner and leaves another owner's live lock intact, so never remove another owner's lock by hand.
+
 ```bash
-owner=$(<skill dir>/scripts/repo-lock.sh acquire <repo>)   # waits up to 15 min, reclaims dead-PID or stale locks
-<skill dir>/scripts/repo-lock.sh release <repo> "$owner"   # after the deploy, on success and on every stop
+LOCK_OWNER=$(<skill dir>/scripts/repo-lock.sh acquire <repo>)   # waits up to 15 min, reclaims dead-PID or stale locks
+trap '<skill dir>/scripts/repo-lock.sh release <repo> "$LOCK_OWNER"' EXIT   # runs on success, failure and stop
 ```
+
+**Transfer to parent handoff:** if the session already holds a lock (`LOCK_OWNER` from the acquire before `prepare`), pass that exact `LOCK_OWNER` into the parent handoff script (section 5 below) and register the release `trap` there without calling `acquire` again (no double acquisition). If no lock is held yet, acquire once before `prepare` and register the release `trap`.
 
 **From a feature branch / linked worktree** (`origin/<default>` is the shared truth; a dirty `<main>` never blocks the push and is never moved under another session's work):
 
@@ -89,10 +93,12 @@ Non-zero exit: Pending. Otherwise skip the rest of sections 5-7 for this branch 
 
 ```bash
 set -euo pipefail
+LOCK_OWNER=<LOCK_OWNER>   # transferred from the session when it already holds the lease; exact owner, no second acquire
+# If the session holds no lock yet, acquire once before prepare instead of transferring:
+#   LOCK_OWNER=$(<skill dir>/scripts/repo-lock.sh acquire <main>)
+# Never call acquire again when LOCK_OWNER is already held (no double acquisition).
+trap '<skill dir>/scripts/repo-lock.sh release <main> "$LOCK_OWNER"' EXIT
 cd <main>
-lock="$(git rev-parse --path-format=absolute --git-common-dir)/close-session.lock"
-mkdir "$lock"   # fails: another session is integrating; wait and retry
-trap 'rmdir "$lock"' EXIT
 test "$(git branch --show-current)" = <default>   # refuse to fast-forward a non-default branch
 test "$(git -C <worktree path> rev-parse HEAD)" = <tested-sha>   # the commit the child gated, nothing added since
 git -C <worktree path> push origin <tested-sha>:refs/heads/<default>   # own line, before <main> moves: a rejected push stops here with <main> untouched
