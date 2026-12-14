@@ -4,18 +4,23 @@
 ## Improved plan
 <the full plan, or "updated in <path>" plus a concise wave outline>
 
-Format the plan with the Orchestrator v2 schema:
+Format the plan with the bounded task-card contract:
 - Embed `## Execution Protocol` (exact block below).
-- Group tasks under `### Wave N \`[parallel]\` — <title>` (strictly disjoint write-sets) or `### Wave N \`[serial]\` — <title>`.
-- Write each atomic task (1–3 tightly coupled files) as:
-  - [ ] **N. <Action>** | files: `<1–3 paths>` | check: `<command or observable check>` | done when: <observable acceptance>
-    - Prohibited: <sibling write-sets or protected paths; omit if obvious>
-    - Precaution: <only where an executor could go wrong; omit if none>
-    - Human gate: <omit unless explicit user confirmation is required>
+- Group tasks under `### Wave N \`[parallel]\` — <title>` (strictly disjoint allowed paths) or `### Wave N \`[serial]\` — <title>` (shared writes, overlapping paths or fixtures).
+- Split oversized or ambiguous work into numbered subtasks; every task card has one observable behavior and all six fields:
+  - [ ] **N. <one observable behavior>** | Allowed paths: `<paths>` | Dependencies: `none` or `<task IDs>` | Check: `<exact command or scenario>` | Done when: <observable acceptance condition> | Stop rule: <when to stop>
+    - Prohibited: <optional overlapping paths or protected files>
+    - Human gate: <optional explicit user confirmation required>
+    - Blocked by: <optional unresolved decision ID; omit if none>
+- Flag unresolved decisions explicitly and keep dependent tasks blocked/unready; never guess:
+  - Unresolved decision D1: <question> — blocks tasks <IDs>; keep them unready until answered.
 
 ## Changes
 | # | Finding (evidence) | Change | Impact |
 | --- | --- | --- | --- |
+
+## Pruned
+- <task removed as unnecessary, speculative, or duplicate; reason; or "none">
 
 ## Assumptions
 - <assumption> (checked: <evidence> | user-stated | unverified)
@@ -47,11 +52,11 @@ Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line
 ```markdown
 ## Execution Protocol
 
-- **Wave execution:** Execute waves in order. For every `[parallel]` wave, launch all tasks in that wave simultaneously in a single turn using one subagent per task, passing each subagent its exact write-set, prohibited paths, and acceptance check. Run `[serial]` wave tasks directly.
+- **Host scheduling:** The host owns dispatch and timing. Serial ordering does not mandate inline execution. For every `[parallel]` wave, launch all tasks in that wave together in a single turn, passing each worker its exact `Allowed paths`, prohibited paths, `Dependencies`, `Check`, `Done when`, and `Stop rule`. Run `[serial]` wave tasks in order. On a no-subagent host, run `[parallel]` waves sequentially in topological order without enabling subagents or network.
 - **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
   - `Hecho: <wave y tareas> — <resultado/check>` (or localized equivalent, e.g. `Done: <wave and tasks> — <result/check>`)
   - `Siguiente: <próxima wave o fin>` (or localized equivalent, e.g. `Next: <next wave or done>`)
-- **Stop & human gates:** Stop as blocked if any check fails twice or an unplanned decision arises. Pause for explicit user confirmation at any task marked `human gate`.
+- **Stop & human gates:** Stop as blocked if any `Check` fails twice, any `Stop rule` fires, or an unplanned decision arises. Keep tasks marked `Blocked by` an unresolved decision unready until it is settled. Pause for explicit user confirmation at any task marked `human gate`.
 - **Repo & state:** Read the nearest `AGENTS.md` / `CLAUDE.md` and check `git status --short` before Wave 1; if the repo disagrees with the plan, the repo wins (note the delta in the plan before editing).
 ```
 
