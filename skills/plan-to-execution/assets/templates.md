@@ -1,6 +1,6 @@
 # Reusable Plan-to-Execution Templates
 
-Adapt the placeholders to repository conventions. Keep one authoritative ledger; store cards separately and load only the active card.
+Adapt the placeholders to repository conventions. Keep one authoritative ledger; store cards separately and load only the active card. Reuse an existing index or ledger (`odd/tasks/<feature>.md` or `docs/plans/<slug>/00-index.md`) when one already exists; never create a competing ledger or duplicate status table.
 
 ## Guide
 ```markdown
@@ -18,24 +18,24 @@ Next action: <unit ID or decision needed>
 ## Unit card
 ```markdown
 # <ID> — <behavior>
-Objective: <observable result>
 Requirement/source: <ID or plan path/section>
-Decision/invariant: <settled constraint or unresolved marker>
-Inputs: <verified paths/symbols; label proposals>
 Prerequisites: <IDs>
-Edit scope: <bounded behavior, tests, docs>
-Actions: 1. ...
-Checks: <exact configured command>; expect <assertion/result>
+Goal: <observable result>
+Reads: <exact files/paths to read before editing; label unverified paths as proposals>
+Allowed writes: <explicit paths only; everything else read-only>
+Invariants: <settled constraints and non-goals>
+Exact check: <exact configured command>
+Expected result: <expected exit/assertion/result>
+Stop: <failed check, missing decision, dirty overlap, permission boundary, or repeated failure>
+Log: <single authoritative ledger path and row/evidence to update>
 TDD evidence (when configured): <RED command + exit + failing assertion>; <GREEN command + exit/result>
 Side effects / permissions: <none or explicit pending value>
-Non-goals: <nearby work excluded>
-Pause if: <failed check, missing decision, dirty overlap, permission boundary>
-Done when: <observable acceptance>
 Rollback boundary: <behavior and files removable independently>
 Commit: <intended Conventional Commit subject>
 ```
 
 ## Progress ledger
+This ledger is the single authoritative ledger and status table; reuse an existing index or ledger instead of creating a competing one.
 ```markdown
 # <Feature> progress
 Repository root: <resolved path>

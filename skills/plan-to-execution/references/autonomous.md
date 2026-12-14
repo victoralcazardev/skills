@@ -18,11 +18,15 @@ the suite is green (tests, lint, typecheck).
 Create `odd/tasks/{{PLAN_SLUG}}/` or `docs/plans/{{PLAN_SLUG}}/` in `{{REPO}}` (matching whichever active task/plan folder the repo already uses; leave legacy folders untouched).
 
 - `00-index.md`: mission, permissions block, autonomy rules, session-start protocol, task order,
-  status table (columns: id, phase, task, status, commit, notes), RUN-LOG schema, decision policy,
-  failure policy, human gates, stop condition, final report. The status table here is the single
-  authoritative ledger.
+  status table (columns: `ID` | `State` | `Prerequisites` | `Checks/review evidence` | `Implementation commit` | `Blocker or next action`, matching the single authoritative ledger in [templates](../assets/templates.md)),
+  RUN-LOG schema, decision policy, failure policy, human gates, stop condition, final report. The
+  status table here is the single authoritative ledger.
 - `F<n>.md`: atomic phase tasks, one card per task.
 - `RUN-LOG.md`: append-only, empty template.
+
+If an index or ledger already exists for this feature (for example `odd/tasks/<feature>.md` or an
+existing `00-index.md`), reuse it and extend its existing status table; never create a competing
+ledger or duplicate status table.
 
 Output only the plan, as concise imperative Markdown. Minimize context: the executor must be able to
 work from the index plus one task file.
@@ -54,9 +58,12 @@ picks the next unblocked task from the status table and opens only that task fil
 
 ## Every task card specifies
 
-Use the unit card from [templates](../assets/templates.md), plus three fields: exact expected
-output, a smoke check, and a fallback. If no automated test is possible, define a concrete smoke or
-inspection check.
+Use the unified unit card fields from [templates](../assets/templates.md) and do not diverge from
+them: `Goal`, `Reads`, `Allowed writes`, `Invariants`, `Exact check`, `Expected result`, `Stop`,
+and `Log` (the single authoritative ledger plus `RUN-LOG.md`). Keep cards short and explicit: name
+exact paths in `Reads` and `Allowed writes`, and state the stop-when-blocked rule in `Stop`. If no
+automated test is possible, put a concrete smoke or inspection check in `Exact check` and its
+expected result in `Expected result`.
 
 ## Execution loop (copy into the index)
 
@@ -98,7 +105,7 @@ allow read-only scouts (repo or web) and one reviewer on the harness's configure
 permission into the index.
 
 Review checkpoint: collect scout findings, fix blockers, keep the task `done` and write `self-review`
-in its notes column. The executor's own scouts are not an independent reviewer, so only a later
+in its `Checks/review evidence` column. The executor's own scouts are not an independent reviewer, so only a later
 independent review moves it to `reviewed`.
 
 ## Safety
