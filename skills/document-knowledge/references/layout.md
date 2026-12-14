@@ -1,6 +1,6 @@
 # Default layout and doc kinds
 
-Use these paths only when the repo has no existing home for the kind (such as `docs/DECISIONS.md`, `docs/runbooks/`, `README.md`, `AGENTS.md`, or an existing `odd/tasks/` ledger). Create each directory lazily, on its first doc.
+First fit wins: use the existing doc of that kind updated in place, then one line in the nearest area-level nested `AGENTS.md`, then these paths only when the repo has no existing home for the kind (such as `docs/DECISIONS.md`, `docs/runbooks/`, `README.md`, `AGENTS.md`, or an existing `odd/tasks/` ledger). Create each directory lazily, on its first doc.
 
 | Kind | Holds | Default path | Optional specialist skill (built-in fallback) |
 | --- | --- | --- | --- |
@@ -15,6 +15,6 @@ A decision that fails the ADR gate goes into the doc it affects (context, runboo
 
 Optional integrations:
 - If the repo uses `odd/tasks/`, update the relevant task ledger for feature-scoped notes; never create `odd/tasks/` in repos that do not already use it.
-- If Engram (or another external memory tool) is available, save at most a brief personal or cross-repo pointer; repo facts always live in the repo's docs.
+- If Engram (or another external memory tool) is available, save at most a brief personal or cross-repo pointer; never duplicate repo prose there; repo facts always live in the repo's docs.
 
-When this run creates `docs/`, also create `docs/README.md` with one line per doc.
+Docs index: when this run creates `docs/`, also create `docs/README.md` with one line per doc.
