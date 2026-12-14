@@ -6,7 +6,8 @@
 ## Execution Protocol
 
 - **Host-owned dispatch and timing:** The host owns dispatch and timing: it decides whether to execute each task inline, dispatch a subagent per task, or use another mechanism, and when. Serial ordering does not mandate inline execution.
-- **Parallel waves:** For a `[parallel]` wave, the host may launch all tasks concurrently when it supports concurrent dispatch. No-subagent hosts execute `[parallel]` waves sequentially in topological order, without enabling subagents or network access.
+- **Parallel waves:** For a `[parallel]` wave, the host may launch all tasks concurrently when it supports concurrent dispatch. Every `[parallel]` wave must have disjoint `Allowed paths`. No-subagent hosts execute `[parallel]` waves sequentially in topological order, without enabling subagents or network access.
+- **Integration barrier:** Before starting any dependent wave, inspect each completed task's diff and rerun its `Check`; the next wave starts only after those checks pass.
 - **Dependencies:** Start a task only after every ID in its `Dependencies` is complete; `none` means the host may start it whenever its wave permits.
 - **Bounded task cards:** Every card states its ID + one observable behavior, `Allowed paths` (explicit repo-relative paths; optional `Prohibited` / `Human gate`), `Dependencies` (`none` or explicit task IDs), `Check` (exact command or scenario), `Done when` (observable acceptance condition), and `Stop rule` (e.g. stop after 2 equivalent failures, record evidence, continue independent work).
 - **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
