@@ -22,6 +22,7 @@ Use something else when the work is finished and should be pushed or deployed: `
 - Treat the quota hook as read-only: never pass flags or run commands that spend or reset real usage.
 - Stage explicit paths only, scan them for secrets without printing them, and use a Conventional Commit without AI attribution.
 - The resume prompt is a single line under 220 characters pointing to the checkpoint note; never paste plan content, absolute repo paths, or `Read AGENTS.md` boilerplate into it.
+- Persisting `To document:` items keeps `document-knowledge`'s permission tiers even when that skill is absent: **Direct** — update an existing non-root repo doc or add one line to a nested area `AGENTS.md`, for verified non-derivable facts only; **Confirm** — new doc, structural change, deletion, root `AGENTS.md` / `CLAUDE.md` pointer, or skill proposal, only after explicit authorization; **Propose only** — read-only session, write nothing. Items needing Confirm or Propose only stay in `To document:` until authorized.
 
 ## Step 1: Measure
 
@@ -52,7 +53,7 @@ Start no new work, run no checks.
    - **Branch & state:** current branch, HEAD SHA, what is done, and what is half done (`path` + exact next edit).
    - **Next task:** next unfinished task (ID/title) and the verification command to run.
    - **Repo & memory cues (optional):** pointer to repo `AGENTS.md`/`CLAUDE.md` rules if relevant, "if the note disagrees with `git status`/`git log`, the repo wins — update the note", and optional Engram recovery (`mem_context` / `mem_search "<feature>"`) if available.
-   - **`To document:`** every discovery, decision, or gotcha not yet in docs (note that the next session should persist these first with `document-knowledge` if available, or directly in repo docs).
+   - **`To document:`** every discovery, decision, or gotcha not yet in docs, tagged with its permission tier; the next session persists Direct items first (with `document-knowledge` if available, otherwise the same Direct tier) and keeps Confirm or Propose-only items here until authorized.
    - **Resume prompt:** the filled single-line prompt from `## Resume prompt` below.
 3. Commit that note.
 4. If Engram is available, run one `mem_save` (type `session_summary`) with the same summary and note path; otherwise skip.
@@ -64,7 +65,7 @@ Done when the note with the prompt is committed. Without headroom, go to Step 4.
 1. Finish the step in progress, not the phase. If it needs more than a few edits, stop at the last state whose check passed.
 2. Run that step's check once and record `<command>: <result>`.
 3. Commit completed work units with `work-unit-commits` if available; otherwise group them into clean, reviewable Conventional Commits.
-4. Measure again. If headroom remains, persist each `To document:` item using `document-knowledge` if available (otherwise update the relevant repo docs directly, e.g., `docs/`, runbooks, or `AGENTS.md`) and clear it from `To document:`; otherwise leave it for the next session.
+4. Measure again. If headroom remains, persist `To document:` items under the Hard Rules permission tiers — with `document-knowledge` if installed, otherwise the same tiers directly. Write only Direct items and clear them; keep Confirm and Propose-only items in `To document:` until authorized.
 5. Refresh the checkpoint note (or `odd/tasks/` ledger entry, if used) and its resume prompt — mark tasks done only with observed evidence — then commit the note and docs.
 6. If Engram is available, `mem_save` each durable discovery or decision, then `mem_session_summary` (Goal, Discoveries, Accomplished, Next Steps, Relevant Files); otherwise skip.
 
