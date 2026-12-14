@@ -89,14 +89,14 @@ Concrete example: add a `--json` flag to a report CLI.
 
 ## Implementation Handoffs
 
-Keep each handoff **one single line and `<220` chars** (omit redundant repo path and `Read AGENTS.md` boilerplate — those live in `## Execution Protocol` above). Replace `<slug>` and `<lang>` with the actual plan path and user language; for a small inline chat plan, replace `docs/plans/<slug>.md` with `the plan above`.
+Keep each handoff **one single line and `<220` chars after substitution** (omit redundant repo path and `Read AGENTS.md` boilerplate — those live in `## Execution Protocol` above). Replace `<slug>` and `<lang>` with the actual plan path and user language; for a small inline chat plan, replace `docs/plans/<slug>.md` with `the plan above`.
 
 **With `/goal` (autonomous — Antigravity, Gentle Shell, `omp`, Codex):**
 ```text
-/goal Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
+/goal Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each wave; pause at human gates; stop on 2 failures.
 ```
 
 **Plain / without `/goal` (supervised — Claude Code, Cursor, or direct run):**
 ```text
-Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
+Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each wave; pause at human gates; stop on 2 failures.
 ```

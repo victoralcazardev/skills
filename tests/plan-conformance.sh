@@ -196,6 +196,30 @@ for pair in "write-plan:$template:$scratch/template.handoff" "improve-plan:$outp
     else
       fail_check "$name: $mode handoff invalid (lines=$lines chars=${#text})"
     fi
+    if [ "$lines" -eq 1 ] && [ "${#text}" -le 135 ]; then
+      pass "$name: $mode raw handoff <=135 chars margin (${#text})"
+    else
+      fail_check "$name: $mode raw handoff too long for path margin (chars=${#text}, max 135)"
+    fi
+    if printf '%s\n' "$text" | grep -Eiq 'AGENTS\.md|CLAUDE\.md|git status|disjoint|topological|integration barrier|without enabling subagents|network access|(^|[[:space:]])/(home|Users|var|tmp|etc)/'; then
+      fail_check "$name: $mode handoff embeds Execution Protocol rules or absolute paths"
+    else
+      pass "$name: $mode handoff keeps protocol inside the plan"
+    fi
+    plan_path="docs/plans/skills-orchestration-and-multi-repo-handoff-hardening.md"
+    substituted=${text//docs\/plans\/<slug>.md/$plan_path}
+    substituted=${substituted//<lang>/Spanish}
+    substituted75=${text//docs\/plans\/<slug>.md/docs\/plans\/skills-orchestration-and-multi-repo-handoff-hardening-longname.md}
+    substituted75=${substituted75//<lang>/Spanish}
+    if printf '%s' "$substituted" | grep -q '<slug>\|<lang>'; then
+      fail_check "$name: $mode handoff has unsubstituted placeholder"
+    elif [ "$(printf '%s' "$substituted" | wc -l | tr -d ' ')" -eq 0 ] &&
+      [ "${#substituted}" -lt 220 ] && [ "$(printf '%s' "$substituted75" | wc -l | tr -d ' ')" -eq 0 ] &&
+      [ "${#substituted75}" -lt 220 ]; then
+      pass "$name: $mode handoff after substitution is single-line <220 chars (${#substituted}/${#substituted75})"
+    else
+      fail_check "$name: $mode handoff after substitution invalid (chars=${#substituted}/${#substituted75})"
+    fi
   done
 done
 

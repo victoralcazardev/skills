@@ -38,12 +38,12 @@ Format the plan with the bounded task-card contract:
 ## Implementation handoffs
 **With `/goal` (autonomous — Antigravity, Gentle Shell, `omp`, Codex):**
 ```text
-/goal Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
+/goal Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each wave; pause at human gates; stop on 2 failures.
 ```
 
 **Plain / without `/goal` (supervised — Claude Code, Cursor, or direct run):**
 ```text
-Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line <lang> update after each wave. Pause at human gates; stop on 2 failures.
+Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each wave; pause at human gates; stop on 2 failures.
 ```
 ````
 
@@ -65,6 +65,6 @@ Execute docs/plans/<slug>.md wave by wave per Execution Protocol; print a 2-line
 
 ## Handoff rules
 
-- Both handoffs MUST stay **one single line and `<220` chars**.
+- Both handoffs MUST stay **one single line and `<220` chars after substitution**.
 - Omit redundant repository paths and `Read AGENTS.md` boilerplate — those belong in `## Execution Protocol` inside the plan file.
 - Replace `docs/plans/<slug>.md` with the actual plan path (or `the plan above` for a small inline chat plan) and `<lang>` with the user's language.
