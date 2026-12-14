@@ -54,6 +54,7 @@ Start no new work, run no checks.
    - **Next task:** next unfinished task (ID/title) and the verification command to run.
    - **Repo & memory cues (optional):** pointer to repo `AGENTS.md`/`CLAUDE.md` rules if relevant, "if the note disagrees with `git status`/`git log`, the repo wins — update the note", and optional Engram recovery (`mem_context` / `mem_search "<feature>"`) if available.
    - **`To document:`** every discovery, decision, or gotcha not yet in docs, tagged with its permission tier; the next session persists Direct items first (with `document-knowledge` if available, otherwise the same Direct tier) and keeps Confirm or Propose-only items here until authorized.
+   - **`Safety & stop rules:`** do not push, publish, or deploy without explicit authorization; stop after 2 equivalent failures and report evidence; keep `To document:` permission tiers enforced (Confirm and Propose-only items stay unapplied until authorized); never fabricate checks or skip repo rules.
    - **Resume prompt:** the filled single-line prompt from `## Resume prompt` below.
 3. Commit that note.
 4. If Engram is available, run one `mem_save` (type `session_summary`) with the same summary and note path; otherwise skip.
@@ -71,7 +72,7 @@ Done when the note with the prompt is committed. Without headroom, go to Step 4.
 
 ## Step 4: Report
 
-Reply in the user's language, short, then print the filled single-line resume prompt(s) in code block(s):
+Reply in the user's language, short, then print the filled single-line resume pointer in a code block:
 
 ```markdown
 **Quota:** <5h N% resets HH:MM, weekly N% resets <day>; or "unmeasured"> -> <extras done | handoff only>
@@ -82,16 +83,10 @@ Reply in the user's language, short, then print the filled single-line resume pr
 
 ## Resume prompt
 
-Keep the filled prompt to **one line under 220 characters** in English. Do not add absolute repo paths or `Read AGENTS.md` boilerplate — all context, checks, `To document:` items, and optional Engram cues live inside `<note-path>`.
-
-- **With `/goal` (autonomous — Antigravity, Gentle Shell, `omp`, Codex):**
+Emit **one filled single-line resume pointer** in English. Prefix `/goal ` only when autonomous continuation was requested (Antigravity, Gentle Shell, `omp`, Codex); omit it for supervised sessions (Claude Code, Cursor). Do not add absolute repo paths or `Read AGENTS.md` boilerplate — all context, checks, `To document:` items, safety/stop rules, and optional Engram cues live inside `<note-path>`.
 
 ```text
-/goal Resume from <note-path> on branch <branch>: verify git status/log first, continue the next unfinished task, print a 2-line <lang> update per wave. Do not push; stop on 2 failures.
+Resume <note-path> on <branch>. Verify git status, persist authorized docs, continue next task. Follow note safety/stop rules. Reply in <lang>.
 ```
 
-- **Plain / without `/goal` (supervised — Claude Code, Cursor):**
-
-```text
-Resume from <note-path> on branch <branch>: verify git status/log first, continue the next unfinished task, print a 2-line <lang> update per wave. Do not push; stop on 2 failures.
-```
+After substitution, verify the final line is **under 220 characters**. If a long path pushes it over, shorten only non-essential phrasing — never drop `<note-path>` or `<branch>`.
