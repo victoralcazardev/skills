@@ -5,11 +5,14 @@
 
 ## Execution Protocol
 
-- **Wave execution:** Execute waves in order. For every `[parallel]` wave, launch all tasks in that wave simultaneously in a single turn using one subagent per task, passing each subagent its exact write-set, prohibited paths, and acceptance check. Run `[serial]` wave tasks directly.
+- **Host-owned dispatch and timing:** The host owns dispatch and timing: it decides whether to execute each task inline, dispatch a subagent per task, or use another mechanism, and when. Serial ordering does not mandate inline execution.
+- **Parallel waves:** For a `[parallel]` wave, the host may launch all tasks concurrently when it supports concurrent dispatch. No-subagent hosts execute `[parallel]` waves sequentially in topological order, without enabling subagents or network access.
+- **Dependencies:** Start a task only after every ID in its `Dependencies` is complete; `none` means the host may start it whenever its wave permits.
+- **Bounded task cards:** Every card states its ID + one observable behavior, `Allowed paths` (explicit repo-relative paths; optional `Prohibited` / `Human gate`), `Dependencies` (`none` or explicit task IDs), `Check` (exact command or scenario), `Done when` (observable acceptance condition), and `Stop rule` (e.g. stop after 2 equivalent failures, record evidence, continue independent work).
 - **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
   - `Hecho: <wave y tareas> — <resultado/check>` (or localized equivalent, e.g. `Done: <wave and tasks> — <result/check>`)
   - `Siguiente: <próxima wave o fin>` (or localized equivalent, e.g. `Next: <next wave or done>`)
-- **Stop & human gates:** Stop as blocked if any check fails twice or an unplanned decision arises. Pause for explicit user confirmation at any task marked `human gate`.
+- **Stop rule & human gates:** Apply each card's `Stop rule` (default: stop after 2 equivalent failures, record evidence, and continue independent work). Pause for explicit user confirmation at any task marked `Human gate`; stop as blocked when no independent work remains or an unplanned decision arises.
 - **Repo & state:** Read the nearest `AGENTS.md` / `CLAUDE.md` and check `git status --short` before Wave 1; if the repo disagrees with the plan, the repo wins (note the delta in the plan before editing).
 
 ## Scope
@@ -23,14 +26,58 @@
 ## Execution Waves
 
 ### Wave 1 `[parallel]` — <Disjoint work units>
-- [ ] **1. <Atomic task>** | files: `<1–3 tightly coupled paths>` | check: `<exact command or observable check>` | done when: <observable acceptance>
+- [ ] **T1 — <one observable behavior>**
+  - Allowed paths: `<explicit repo-relative path>`, `<disjoint path>`
+  - Dependencies: `none`
+  - Check: `<exact command or scenario>`
+  - Done when: <observable acceptance condition>
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
   - Prohibited: <sibling write-sets or protected paths; omit if obvious>
   - Precaution: <only where an executor could go wrong; omit if none>
-- [ ] **2. <Atomic task>** | files: `<1–3 disjoint paths>` | check: `<exact command or observable check>` | done when: <observable acceptance>
+- [ ] **T2 — <one observable behavior>**
+  - Allowed paths: `<disjoint explicit paths>`
+  - Dependencies: `none`
+  - Check: `<exact command or scenario>`
+  - Done when: <observable acceptance condition>
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
 
 ### Wave 2 `[serial]` — <Dependent integration or verification>
-- [ ] **3. <Atomic task (depends on Wave 1)>** | files: `<1–3 tightly coupled paths>` | check: `<exact command or observable check>` | done when: <observable acceptance>
+- [ ] **T3 — <one observable behavior>**
+  - Allowed paths: `<explicit paths>`
+  - Dependencies: `T1`, `T2`
+  - Check: `<exact command or scenario>`
+  - Done when: <observable acceptance condition>
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
   - Human gate: <omit unless this task needs explicit user confirmation (deploy, publish, paid run, external config)>
+
+## Sample Plan
+
+Concrete example: add a `--json` flag to a report CLI.
+
+### Wave 1 `[parallel]` — Flag parsing and JSON rendering
+
+- [ ] **T1 — `--json` flag parses to true and defaults to false**
+  - Allowed paths: `src/cli/args.py`, `tests/test_args_json.py`
+  - Dependencies: `none`
+  - Check: `pytest tests/test_args_json.py -q`
+  - Done when: the new argument test passes and the default remains false.
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
+
+- [ ] **T2 — Report renderer emits valid JSON for empty and populated results**
+  - Allowed paths: `src/report/json.py`, `tests/test_report_json.py`
+  - Dependencies: `none`
+  - Check: `pytest tests/test_report_json.py -q`
+  - Done when: an empty result renders `[]` and one record renders a JSON object with `id` and `total`.
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
+
+### Wave 2 `[serial]` — Wire flag to renderer
+
+- [ ] **T3 — `report --json` prints only JSON and exits 0**
+  - Allowed paths: `src/cli/main.py`, `tests/test_cli_json.py`
+  - Dependencies: `T1`, `T2`
+  - Check: `pytest tests/test_cli_json.py -q`
+  - Done when: `report --json` prints parseable JSON with no table output, and the table-mode test still passes.
+  - Stop rule: Stop after 2 equivalent failures, record evidence, and continue independent work.
 
 ## Risks & Rollback (include when high-risk)
 - **Risk:** <concrete failure mode>

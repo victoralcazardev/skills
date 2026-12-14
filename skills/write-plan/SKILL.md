@@ -21,7 +21,8 @@ Use something else when:
 - **Plan only, no source edits:** write only the plan (in chat or a plan file). Leave implementation until the user explicitly approves.
 - **Verify every fact against the repo:** cite only file paths, symbols, configs, and test commands actually inspected. Tag every assumption `checked: <evidence>`, `user-stated`, or `unverified`.
 - **Minimize scope (YAGNI):** include only what fulfills the goal; push speculative ideas to Out of Scope.
-- **Orchestrator v2 schema:** decompose work into atomic tasks (1–3 tightly coupled files, explicit write-set, 1 observable `check` + `done when`) grouped into numbered `[parallel]` (strictly disjoint write-sets) or `[serial]` Execution Waves, with an embedded `## Execution Protocol` and `<220`-char single-line handoffs (both `/goal` and plain).
+- **Bounded task cards:** decompose work into atomic tasks (1–3 tightly coupled files) grouped into numbered `[parallel]` (disjoint `Allowed paths`) or `[serial]` Execution Waves. Every card states its ID + one observable behavior, `Allowed paths` (explicit repo-relative paths; optional `Prohibited` / `Human gate`), `Dependencies` (`none` or explicit task IDs), `Check` (exact command or scenario), `Done when` (observable acceptance condition), and `Stop rule` (e.g. stop after 2 equivalent failures, record evidence, continue independent work). Embed the template's `## Execution Protocol` and keep both `/goal` and plain handoffs `<220`-char single lines.
+- **Host-owned execution:** the host owns dispatch and timing; serial ordering does not mandate inline execution. No-subagent hosts execute `[parallel]` waves sequentially in topological order without enabling subagents or network access.
 - **Verify external unknowns** (versions, APIs, library behavior) via `internet-scouts` (if installed) when they could change the plan; otherwise mark them `unverified`.
 - **Match the repo's testing discipline:** include TDD red/green steps when the repo configures or asks for TDD; otherwise specify concrete verification commands per task.
 
@@ -41,8 +42,8 @@ Use something else when:
 2. **Explore in parallel.** Map affected files, callers, contracts, and the test runner. For large or unfamiliar scopes (>5 files), use `repo-scouts` (or parallel read-only explore subagents) instead of reading serially.
 3. **Clarify once.** Apply the ambiguity gate: ask only decisions that cannot be safely inferred from the repo, putting your recommended option first.
 4. **Draft the plan** using [plan-template](assets/plan-template.md):
-   - Group atomic tasks (1–3 tightly coupled files each) into numbered `[parallel]` (strictly disjoint write-sets, listing prohibited paths where overlap risk exists) or `[serial]` waves.
-   - Embed `## Execution Protocol` from the template, localizing the 2-line visible progress labels to the user's language.
+   - Write bounded task cards with all required fields: ID + one observable behavior, `Allowed paths`, `Dependencies`, `Check`, `Done when`, `Stop rule` (plus optional `Prohibited` / `Human gate`). Group cards into numbered `[parallel]` (disjoint `Allowed paths`, listing prohibited paths where overlap risk exists) or `[serial]` waves.
+   - Embed `## Execution Protocol` from the template, preserving host-owned dispatch and timing, the sequential topological fallback for no-subagent hosts, and the 2-line visible progress labels localized to the user's language.
    - Emit both `/goal` and plain `<220`-char single-line handoffs (no redundant repo path or `Read AGENTS.md` boilerplate).
 5. **Present and pause.** Deliver the plan (and file path if written), labeled assumptions, `<220`-char handoffs, and next-step options (`implement`, `improve-plan`, `ask-juniors`, `/ask-seniors`, or `/plan-to-execution`). Stop and wait for approval.
 
@@ -55,4 +56,4 @@ Use something else when:
 
 ## References
 
-- [plan-template](assets/plan-template.md): Orchestrator v2 plan structure, embedded `## Execution Protocol`, and `<220`-char handoff templates.
+- [plan-template](assets/plan-template.md): bounded task-card plan structure, concrete sample plan, embedded `## Execution Protocol`, and `<220`-char handoff templates.
