@@ -1,6 +1,6 @@
 ---
 name: seniors-council
-description: "Evidence-first blind senior panel plus scout-verified evidence fetch and one stateless rebuttal round; unresolved holds go to the user."
+description: "Evidence-first blind senior panel plus scout-verified evidence fetch and one stateless rebuttal round; strategic requests add a nine-part synthesis; unresolved holds go to the user."
 disable-model-invocation: true
 license: Apache-2.0
 metadata:
@@ -62,6 +62,24 @@ Run only when the user invokes this skill. It implements **Evidence-First Counci
 **For you:** <disputed holds asked and the answer; judgment conflicts with both positions; ledger overflow>, or "none"
 **Tokens:** <usage lines from stderr of both rounds>
 ```
+
+## Strategic Synthesis Mode
+
+Trigger on strategic requests only — open-ended strategy, roadmap, architecture, or major-decision asks. Short or focused review requests keep the concise standard report without strategic sections.
+
+When triggered, append a `**Strategic synthesis:**` block to the standard report with all nine elements, in order:
+
+1. **Diagnosis:** what is actually going on, grounded in the dossier and council evidence.
+2. **Main problem:** the single root issue the decision must address.
+3. **Top bottlenecks and levers:** the few constraints that dominate and the highest-leverage moves.
+4. **Assumptions:** what the synthesis takes as given and what would invalidate it.
+5. **Alternatives:** the live options, including the rejected one and why.
+6. **Disagreements:** unresolved senior or user splits, with both positions.
+7. **Recommendation:** the chosen direction and its rationale.
+8. **Roadmap:** ordered stages from now to the outcome.
+9. **First experiment:** the cheapest test that could falsify the recommendation.
+
+The synthesis reads from the settled standard report and keeps its core rules: blind Round 1, evidence-only objections, the two-round maximum, and family weighting intact; a strategic request never unlocks a third round.
 
 ## Setup
 
