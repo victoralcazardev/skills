@@ -3,6 +3,7 @@
 # pushed first (<main> must not move before the push succeeds; the retry gates a new SHA), and sync-main
 # leaving a busy <main> alone.
 set -euo pipefail
+export CLOSE_SESSION_REMOTE_AUTHORIZED=1
 repo=$(cd "$(dirname "$0")/.." && pwd)
 sh="$repo/skills/close-session/scripts/integrate.sh"
 t=$(mktemp -d)

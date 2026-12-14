@@ -2,16 +2,27 @@
 
 `<default>` is the default branch, `<branch>` the working branch, `<main>` the main checkout path.
 
+## Remote authorization gate
+
+Explicit user authorization is required before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Invoking the skill alone does not authorize any remote operation. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. Once authorized, prefix every `integrate.sh prepare` and `integrate.sh sync-main` call with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
+
 ## 1. Inventory
 
+Local-only until the Remote authorization gate passes (`git status`, `git log`, local refs):
+
 ```bash
-git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##'   # default branch (empty: check git remote show origin or local main/master)
+git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##'   # default branch (empty: try local main/master)
 git branch --show-current                      # empty = detached HEAD: Pending, stop
 git status --porcelain
 git stash list
-git fetch
 git worktree list --porcelain                  # first entry is <main>
 git rev-parse --git-dir; git rev-parse --git-common-dir   # differ inside a linked worktree
+```
+
+Remote checks, only after explicit authorization:
+
+```bash
+git fetch
 git ls-remote --exit-code --heads origin <branch>         # exit 0 = pushed, exit 2 = never pushed, exit 128 = network/remote error (Pending)
 ```
 
@@ -57,12 +68,14 @@ trap '<skill dir>/scripts/repo-lock.sh release <repo> "$LOCK_OWNER"' EXIT   # ru
 
 **Transfer to parent handoff:** if the session already holds a lock (`LOCK_OWNER` from the acquire before `prepare`), pass that exact `LOCK_OWNER` into the parent handoff script (section 5 below) and register the release `trap` there without calling `acquire` again (no double acquisition). If no lock is held yet, acquire once before `prepare` and register the release `trap`.
 
+Every `integrate.sh prepare` and `integrate.sh sync-main` below runs with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`, only after the Remote authorization gate. Without it both exit 5 before any `git fetch`.
+
 **From a feature branch / linked worktree** (`origin/<default>` is the shared truth; a dirty `<main>` never blocks the push and is never moved under another session's work):
 
 ```bash
-tested=$(<skill dir>/scripts/integrate.sh prepare <worktree> <default> '<gate>')   # exit 2 dirty, 3 conflict (aborted), 4 gate: Pending, stop
+tested=$(CLOSE_SESSION_REMOTE_AUTHORIZED=1 <skill dir>/scripts/integrate.sh prepare <worktree> <default> '<gate>')   # exit 2 dirty, 3 conflict (aborted), 4 gate: Pending, stop; 5 remote not authorized
 git push origin <tested-sha>:refs/heads/<default>       # literal, unpiped, never --force: Gentle Shell's guard must see it
-<skill dir>/scripts/integrate.sh sync-main <main> <default>   # only after the push exited 0; "untouched: ..." goes to Pending
+CLOSE_SESSION_REMOTE_AUTHORIZED=1 <skill dir>/scripts/integrate.sh sync-main <main> <default>   # only after the push exited 0; "untouched: ..." goes to Pending
 ```
 
 Pushing the tested commit, not the name `<default>`, keeps out a commit another session makes in `<main>`. Rejected as non-fast-forward (another session pushed first): once more `prepare` (merge, never rebase: the branch is already shared) and push; `<main>` stays untouched until a push exits 0. Any other rejection, or a second one: Pending with the output.
@@ -72,7 +85,7 @@ Pushing the tested commit, not the name `<default>`, keeps out a commit another 
 ```bash
 git -C <main> branch --show-current                     # must be <default>; otherwise Pending and stop this section
 git -C <main> status --porcelain --untracked-files=no   # output: another session's work; it stays, and the deploy waits (section 6)
-git fetch origin
+git fetch origin                                         # remote operation: only after explicit authorization
 git merge-base --is-ancestor origin/<default> <default>   # exit 0: <default> is ahead or equal
 git merge-base --is-ancestor <default> origin/<default>   # exit 0: origin is ahead
 ```
@@ -86,7 +99,7 @@ git merge-base --is-ancestor <default> origin/<default>   # exit 0: origin is ah
 A Claude Code worktree session isolates its forked subagents to the worktree, so any `git -C <main>` is refused. Detect it from the first refusal; do not retry or work around it. In the worktree:
 
 ```bash
-tested=$(<skill dir>/scripts/integrate.sh prepare <worktree path> <default> '<gate command>')   # merge, never rebase: the gated SHA is the pushed one
+tested=$(CLOSE_SESSION_REMOTE_AUTHORIZED=1 <skill dir>/scripts/integrate.sh prepare <worktree path> <default> '<gate command>')   # merge, never rebase: the gated SHA is the pushed one; only after remote authorization
 ```
 
 Non-zero exit: Pending. Otherwise skip the rest of sections 5-7 for this branch and emit the block below, filled with real values (`<tested-sha>` is `$tested`), in the TL;DR `Parent handoff` field. The parent saves it to `handoff="$(mktemp -d)/handoff.sh"` and runs it once as `bash -euo pipefail "$handoff"`: one script, never pasted line by line, every step one plain command, because errexit does not stop an `&&`/`||` list whose left side fails (`push && deploy` would run on after a rejected push). A non-zero exit stops the rest and lands in Pending.
@@ -102,7 +115,7 @@ cd <main>
 test "$(git branch --show-current)" = <default>   # refuse to fast-forward a non-default branch
 test "$(git -C <worktree path> rev-parse HEAD)" = <tested-sha>   # the commit the child gated, nothing added since
 git -C <worktree path> push origin <tested-sha>:refs/heads/<default>   # own line, before <main> moves: a rejected push stops here with <main> untouched
-<skill dir>/scripts/integrate.sh sync-main <main> <default>   # fast-forward only when <main> is idle; refused: stops before deploy and cleanup
+CLOSE_SESSION_REMOTE_AUTHORIZED=1 <skill dir>/scripts/integrate.sh sync-main <main> <default>   # fast-forward only when <main> is idle; refused: stops before deploy and cleanup
 test "$(git rev-parse HEAD)" = <tested-sha>   # a commit made in <main> after the fast-forward would ship unreviewed: stop before the deploy
 test -z "$(git status --porcelain)"   # so would another session's uncommitted work, untracked files included
 <Deploy command>                # delete this line and the two tests above when no Deploy is declared; reached only after a successful push
@@ -112,6 +125,8 @@ git branch -d <branch>
 ```
 
 ## 6. Deploy
+
+Remote operation: only after the Remote authorization gate passes.
 
 ```bash
 git -C <main> rev-parse HEAD                            # not <tested-sha>: a later commit would ship unreviewed
