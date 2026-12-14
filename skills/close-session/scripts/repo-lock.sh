@@ -60,9 +60,16 @@ is_stale() {
     [ "$age" -ge "$meta_grace" ] && return 0
     return 1
   fi
-  local pid ts now
+  local pid ts now age
   pid=$(awk -F= '$1=="pid"{print $2}' "$meta" 2>/dev/null || true)
   ts=$(awk -F= '$1=="ts"{print $2}' "$meta" 2>/dev/null || true)
+  if ! [[ $pid =~ ^[0-9]+$ ]] && ! [[ $ts =~ ^[0-9]+$ ]]; then
+    # Malformed/incomplete owner metadata (empty, truncated, or owner-only):
+    # apply the same age grace period as missing metadata.
+    age=$(dir_age "$lock") || return 1
+    [ "$age" -ge "$meta_grace" ] && return 0
+    return 1
+  fi
   now=$(date +%s)
   if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
     return 0

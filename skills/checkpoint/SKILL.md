@@ -49,8 +49,13 @@ Done when the headroom answer and the numbers (or `unmeasured`) are known. Do no
 Start no new work, run no checks.
 
 1. Commit this session's files in progress (explicit paths, secret scan as in Hard Rules) as `wip(<scope>): checkpoint <what is half done>`.
-2. Choose the checkpoint note: if the repo uses `odd/tasks/` and has an active feature ledger (`odd/tasks/<feature>.md`), append to its `## Log`; otherwise create or update `docs/plans/checkpoint-<branch, `/` replaced by `-`>.md`. Embed all resume context inside this note so the pasted resume prompt stays tiny (`< 220` chars):
+2. Choose the checkpoint note: if the repo uses `odd/tasks/` and has an active feature ledger (`odd/tasks/<feature>.md`), append to its `## Log`; otherwise create or update `docs/plans/checkpoint-<branch, `/` replaced by `-`>.md`. Embed all resume context inside this note so the pasted resume prompt stays tiny (`< 220` chars); the note must contain every field below (only `Repo & memory cues` is optional):
+   - **Goal:** session/feature goal.
    - **Branch & state:** current branch, HEAD SHA, what is done, and what is half done (`path` + exact next edit).
+   - **Last valid check:** `<command>: <observed result>` (or `none run`).
+   - **Outstanding work:** remaining unfinished tasks/waves.
+   - **Blockers:** current blockers (or `none`).
+   - **Decisions:** key decisions settled so far (or `none`).
    - **Next task:** next unfinished task (ID/title) and the verification command to run.
    - **Repo & memory cues (optional):** pointer to repo `AGENTS.md`/`CLAUDE.md` rules if relevant, "if the note disagrees with `git status`/`git log`, the repo wins — update the note", and optional Engram recovery (`mem_context` / `mem_search "<feature>"`) if available.
    - **`To document:`** every discovery, decision, or gotcha not yet in docs, tagged with its permission tier; the next session persists Direct items first (with `document-knowledge` if available, otherwise the same Direct tier) and keeps Confirm or Propose-only items here until authorized.

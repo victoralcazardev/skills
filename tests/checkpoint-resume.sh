@@ -66,6 +66,35 @@ if [ -z "$resume_template" ]; then
   exit 1
 fi
 
+# Producer contract: Step 2 must explicitly require producing every resume field in the note.
+step2=$(awk '
+  /^## Step 2: Save the handoff/ { in_step = 1 }
+  in_step && /^## Step 3:/ { exit }
+  in_step { print }
+' "$checkpoint_skill")
+if [ -n "$step2" ] && printf '%s\n' "$step2" | grep -Eiq 'must contain every field'; then
+  pass "producer contract: Step 2 explicitly requires every resume field in the note"
+else
+  fail_check "producer contract: Step 2 explicitly requires every resume field in the note"
+fi
+for label in \
+  "Goal:" \
+  "Branch & state:" \
+  "Last valid check:" \
+  "Outstanding work:" \
+  "Blockers:" \
+  "Decisions:" \
+  "Next task:" \
+  "To document:" \
+  "Safety & stop rules:" \
+  "Resume prompt:"; do
+  if [ -n "$step2" ] && printf '%s\n' "$step2" | grep -qF -- "$label"; then
+    pass "producer contract: Step 2 requires $label"
+  else
+    fail_check "producer contract: Step 2 does not require $label"
+  fi
+done
+
 cat >"$scratch/resume_harness.sh" <<'HARNESS'
 #!/usr/bin/env bash
 # Deterministic zero-chat resume harness.
@@ -122,7 +151,7 @@ field() {
 }
 
 goal=$(field "Goal")
-state=$(field "State")
+state=$(field "Branch & state")
 last_check=$(field "Last valid check")
 outstanding=$(field "Outstanding work")
 blockers=$(field "Blockers")
@@ -320,7 +349,7 @@ LEDGER
 ### Checkpoint 2026-12-14
 
 - **Goal:** Finish feature-x and keep its verification green.
-- **State:** branch \`$note_branch\`; HEAD \`$note_head\`; done: \`docs/DECISIONS.md\` committed; half done: \`src/app.sh\` line 5; next edit: add \`echo ready\` after line 5.
+- **Branch & state:** branch \`$note_branch\`; HEAD \`$note_head\`; done: \`docs/DECISIONS.md\` committed; half done: \`src/app.sh\` line 5; next edit: add \`echo ready\` after line 5.
 - **Last valid check:** \`bash scripts/verify.sh\`: \`feature-x ok\`
 - **Outstanding work:** complete T2 and record the verification result.
 - **Blockers:** none.

@@ -156,7 +156,7 @@ check "SKILL.md documents error/unmeasured and cached readings" \
 check "SKILL.md states freshness is checked only when observable" \
   'skill_matches "freshness is checked only when observable"'
 check "SKILL.md does not invent extra hook fields" \
-  '! skill_matches "cached_at|fetched_at|timestamp|last_updated|updated_at|age_seconds|stale_after|fresh_at|ttl|expires_at"'
+  '! skill_matches "cached_at|fetched_at|timestamp|last_updated|updated_at|age_seconds|stale_after|fresh_at|\bttl\b|expires_at"'
 
 # --- T07 permission tiers preserved -----------------------------------------------------------
 

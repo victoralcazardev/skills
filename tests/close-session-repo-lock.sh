@@ -121,6 +121,46 @@ test_missing_metadata() {
   if [ "$failures" -eq "$before" ]; then printf 'ok: missing metadata uses grace period\n'; fi
 }
 
+# --- c2) malformed / partial lock metadata ----------------------------------
+test_malformed_metadata() {
+  local before=$failures case_name repo lock rc out
+  for case_name in empty owner-only corrupt; do
+    repo=$(new_repo)
+    lock="$(common_dir "$repo")/close-session.lock"
+    mkdir "$lock"
+    case "$case_name" in
+      empty) : >"$lock/owner" ;;
+      owner-only) printf 'owner=orphan\n' >"$lock/owner" ;;
+      corrupt) printf 'owner=corrupt\npid=abc\nts=notanumber\n' >"$lock/owner" ;;
+    esac
+
+    # Fresh malformed metadata: protected inside the grace period.
+    set +e
+    REPO_LOCK_POLL_S=0.05 REPO_LOCK_META_GRACE_S=5 "$script" acquire "$repo" intruder 0 >/dev/null 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+      fail "malformed-meta ($case_name): fresh lock was stolen inside grace period"
+      "$script" release "$repo" intruder >/dev/null 2>&1 || true
+    fi
+    [ -d "$lock" ] || fail "malformed-meta ($case_name): fresh lock removed inside grace period"
+
+    # Aged malformed metadata: reclaimed via the age grace check.
+    if [ -d "$lock" ]; then
+      touch -d '20 seconds ago' "$lock"
+      set +e
+      out=$(REPO_LOCK_POLL_S=0.05 REPO_LOCK_META_GRACE_S=2 "$script" acquire "$repo" recoverer 0 2>&1)
+      rc=$?
+      set -e
+      if [ "$rc" -ne 0 ] || [ "$out" != "recoverer" ]; then
+        fail "malformed-meta ($case_name): aged lock was not reclaimed (rc=$rc out=$out)"
+      fi
+      "$script" release "$repo" recoverer >/dev/null 2>&1 || true
+    fi
+  done
+  if [ "$failures" -eq "$before" ]; then printf 'ok: malformed metadata uses grace period\n'; fi
+}
+
 # --- d) strict wrong-owner release ------------------------------------------
 test_wrong_owner_release() {
   local repo lock rc max before
@@ -277,6 +317,7 @@ EOF
 test_live_owner
 test_dead_owner
 test_missing_metadata
+test_malformed_metadata
 test_wrong_owner_release
 test_race_unlocked
 test_race_stale
