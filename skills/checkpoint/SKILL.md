@@ -39,8 +39,8 @@ fi
 
 When present and executable, `quota-check.sh` prints JSON with `five_hour` and `seven_day` objects (each with `utilization` 0–100 and `resets_at`), or `{error}` / `unmeasured`.
 
-- **Headroom** only when the reading is valid, `five_hour.utilization < 90` and `seven_day.utilization < 95`, and no context-full or compaction warning shows.
-- **No headroom** otherwise — including when `quota-check.sh` is absent or non-executable, returns `unmeasured`, errors, or returns a cached reading: an unmeasured session is treated as nearly exhausted. Other sessions may drain the same window.
+- **Headroom** only when the reading is valid (`five_hour` and `seven_day` objects with numeric `utilization` in 0–100 and `resets_at`), `five_hour.utilization < 90` and `seven_day.utilization < 95`, and no context-full or compaction warning shows.
+- **No headroom** otherwise — including when `quota-check.sh` is absent or non-executable, exits non-zero, returns `unmeasured`, errors, returns malformed or partial JSON, non-numeric or out-of-range `utilization`, or an observable cached/stale reading: an unmeasured session is treated as nearly exhausted. Freshness is checked only when observable; when no cached or stale signal is present, do not assume stale and do not invent extra hook fields. Other sessions may drain the same window.
 
 Done when the headroom answer and the numbers (or `unmeasured`) are known. Do not argue for continuing: the invocation is the stop signal.
 
