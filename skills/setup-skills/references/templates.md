@@ -58,9 +58,9 @@ Used by `ask-seniors` and `seniors-council`.
 ```tsv
 # Senior panel: strong models from distinct providers for high-stakes reviews.
 # Format: name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]
-openai	codex	gpt-5.4	medium	how this fails: fatal flaws, hidden risks, irreversible or expensive steps
-anthropic	claude	claude-opus-4-6	medium	a simpler or better plan: wrong assumptions, missing alternatives, over-engineering
-gemini	agy	gemini-2.5-pro	high	what would flip the choice: missing evidence, the unknown that matters most, the cheapest test before committing
+openai	codex	gpt-[0-9]*-astra	medium	how this fails: fatal flaws, hidden risks, irreversible or expensive steps
+anthropic	claude	opus	medium	a simpler or better plan: wrong assumptions, missing alternatives, over-engineering
+gemini	agy	gemini-[0-9]*-neon	high	what would flip the choice: missing evidence, the unknown that matters most, the cheapest test before committing
 # Alternative Google or extra-provider row via Gentle Shell (`gs`):
 # gemini	gs	google/gemini-2.5-pro	high	what would flip the choice: missing evidence, the unknown that matters most, the cheapest test before committing
 ```
@@ -83,8 +83,8 @@ Used by `ask-juniors` (repo-aware operational review inside a read-only `bwrap` 
 # Junior panel: fast, cheap models checking observable operational checklists.
 # Format: name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]
 gemini	gs	google/gemini-2.5-flash	high	MISSING PIECES & EDGE CASES. Check: every caller of a changed function, option or file is updated; every changed behavior has a test; docs match code; empty, missing, malformed input, partial failures, timeouts and exact user-facing errors.
-openai	codex	gpt-5.4-mini	low	VERIFICATION. Check: each acceptance criterion has a command that proves it; tests assert observable effects (exit code, output, files), not internals; the first thing a daily user runs works; a step can be removed or done more simply.
-anthropic	claude	claude-sonnet-4-6	medium	CONSISTENCY. Check: the change follows the repo's existing patterns, names and file layout; contracts others use (CLI flags, file formats, exit codes) still hold; no dead, duplicated or leftover code; comments and docs match what the code does.
+openai	codex	gpt-[0-9]*-luna	low	VERIFICATION. Check: each acceptance criterion has a command that proves it; tests assert observable effects (exit code, output, files), not internals; the first thing a daily user runs works; a step can be removed or done more simply.
+anthropic	claude	sonnet	medium	CONSISTENCY. Check: the change follows the repo's existing patterns, names and file layout; contracts others use (CLI flags, file formats, exit codes) still hold; no dead, duplicated or leftover code; comments and docs match what the code does.
 ```
 
 ---

@@ -5,7 +5,8 @@
 # Backends: codex | claude | gs (repo mode requires a repo-capable backend; agy has no repo mode).
 #   - model may be a fallback list "a,b" (if a fails, b answers).
 #   - optional 6th column overrides the codex/claude login dir for that member ('~' allowed).
+#   - to follow new releases, use a codex glob (newest matching id, e.g. gpt-[0-9]*-luna) or a claude alias (sonnet).
 # The focus is a checklist of observable conditions, not a persona: smaller models check rules better than they judge.
 gemini	gs	google/gemini-2.5-flash	high	MISSING PIECES & EDGE CASES. Check: every caller of a changed function, option or file is updated; every changed behavior has a test; docs match code; empty, missing, malformed input, partial failures, timeouts and exact user-facing errors.
-openai	codex	gpt-5.4-mini	low	VERIFICATION. Check: each acceptance criterion has a command that proves it; tests assert observable effects (exit code, output, files), not internals; the first thing a daily user runs works; a step can be removed or done more simply.
-anthropic	claude	claude-sonnet-4-6	medium	CONSISTENCY. Check: the change follows the repo's existing patterns, names and file layout; contracts others use (CLI flags, file formats, exit codes) still hold; no dead, duplicated or leftover code; comments and docs match what the code does.
+openai	codex	gpt-[0-9]*-luna	low	VERIFICATION. Check: each acceptance criterion has a command that proves it; tests assert observable effects (exit code, output, files), not internals; the first thing a daily user runs works; a step can be removed or done more simply.
+anthropic	claude	sonnet	medium	CONSISTENCY. Check: the change follows the repo's existing patterns, names and file layout; contracts others use (CLI flags, file formats, exit codes) still hold; no dead, duplicated or leftover code; comments and docs match what the code does.
