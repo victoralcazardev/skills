@@ -62,6 +62,7 @@ cat >"$t/bin/agy" <<'EOF'
 #!/usr/bin/env bash
 [ "${1:-}" != models ] || { echo "Fetching available models..." >&2
   printf '%s\t%s\n' gemini-4-neon-high "Gemini Neon (High)" gemini-4.1-neon-low "Gemini Neon (Low)" gemini-pro-orchestrator-neon "Orchestrator"
+  [ "$(cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" 2>/dev/null)" != ok ] || printf 'gemini-5-neon-high\tNeon 5\n'
   exit 0; }
 model= effort= st= p=
 while [ $# -gt 0 ]; do
@@ -324,6 +325,13 @@ rc=0; "$run" "$t/acct.tsv" "$t/prompt.md" "$t/packet" >"$t/ac" 2>/dev/null || rc
 check "agy: a spent account falls back to the next, by token file and without the bus" \
   '[ $rc = 0 ] && grep -qx "agy m@ok high | YOUR FOCUS: f | gemini=\[antigravity-cli\] neighbor=hidden bus=none" "$t/ac"'
 check "agy: the last spent account skips the member with its error" 'grep -qx "one skipped: agy: RESOURCE_EXHAUSTED: quota" "$t/ac"'
+printf 'gl\tagy\tgemini-[0-9]*-neon\thigh\tf\t%s,%s\n' "$t/ag-spent" "$t/ag-ok" >"$t/acctglob.tsv"
+mkdir -p "$t/codexfresh"; echo AUTH-F >"$t/codexfresh/auth.json"
+printf 'cx\tcodex\tgpt-[0-9]*-astra\thigh\tf\t%s\n' "$t/codexfresh" >>"$t/acctglob.tsv"
+rc=0; "$run" "$t/acctglob.tsv" "$t/prompt.md" "$t/packet" >"$t/ag" 2>/dev/null || rc=$?
+check "agy: each fallback account resolves the glob from its own catalog" \
+  '[ $rc = 0 ] && grep -qx "=== gl (gemini-5-neon) ===" "$t/ag" && grep -q "^agy gemini-5-neon@ok high " "$t/ag"'
+check "codex: a login without a catalog resolves the glob from the default one" 'grep -q "^codex gpt-6.3-astra high " "$t/ag"'
 check "agy: an account without a token is not set up" 'grep -qx "none skipped: not set up: env -u DBUS_SESSION_BUS_ADDRESS HOME=$t/ag-none agy" "$t/ac"'
 
 [ $fail = 0 ] && echo "PASS consult"

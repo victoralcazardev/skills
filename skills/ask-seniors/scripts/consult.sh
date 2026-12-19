@@ -288,8 +288,16 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
 newest() { # <backend> <glob> <login dir or "">: the newest model id matching the glob, from the backend's own catalog
   local ids id best=
   case $1 in
-  codex) ids=$(jq -r '.models[] | select(.visibility == "list") | .slug' "${3:-$codex_home}/models_cache.json") || return 2 ;;
-  agy) ids=$(agy models 2>/dev/null | cut -f1 | sed -E 's/-(low|medium|high|xhigh)$//') || return 2 ;;
+  codex)
+    local f=${3:-$codex_home}/models_cache.json
+    [ -f "$f" ] || f=$codex_home/models_cache.json # a login that never ran has no catalog yet; the default one has
+    ids=$(jq -r '.models[] | select(.visibility == "list") | .slug' "$f") || return 2 ;;
+  agy)
+    # The account's own catalog, signed in like its run (own HOME, no bus), under the member timeout.
+    local acct=${3:-$HOME} e=()
+    [[ $acct == "$HOME" ]] || { mkdir -p "$acct/.run"; e=(-u DBUS_SESSION_BUS_ADDRESS HOME="$acct" XDG_RUNTIME_DIR="$acct/.run"); }
+    ids=$(env "${e[@]}" timeout -k "$kill_after" "$timeout" agy models 2>/dev/null) || return 2
+    ids=$(cut -f1 <<<"$ids" | sed -E 's/-(low|medium|high|xhigh)$//') ;;
   *) echo "a model glob needs backend codex or agy" >&2; return 2 ;;
   esac
   # shellcheck disable=SC2053  # $2 is the glob
