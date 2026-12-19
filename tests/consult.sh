@@ -60,10 +60,15 @@ EOF
 # arguments and serves the socket the jail binds.
 cat >"$t/bin/agy" <<'EOF'
 #!/usr/bin/env bash
+[ "${1:-}" != models ] || { echo "Fetching available models..." >&2
+  printf '%s\t%s\n' gemini-4-neon-high "Gemini Neon (High)" gemini-4.1-neon-low "Gemini Neon (Low)" gemini-pro-orchestrator-neon "Orchestrator"
+  exit 0; }
 model= effort= st= p=
 while [ $# -gt 0 ]; do
   case $1 in -p) p=$2; shift ;; --model) model=$2; shift ;; --effort) effort=$2; shift ;; --settings) st=$2; shift ;; esac; shift
 done
+tok=$HOME/.gemini/antigravity-cli/antigravity-oauth-token # an account given in column 6: its token answers as @<token>
+[ ! -f "$tok" ] || case $(cat "$tok") in spent*) echo "agy: RESOURCE_EXHAUSTED: quota" >&2; exit 1 ;; *) model=$model@$(cat "$tok") ;; esac
 case $model in fail/*) echo "agy: auth failed" >&2; exit 1 ;; denied/*) echo '{"status":"SUCCESS","response":""}'; exit 0 ;;
   error/*) echo '{"status":"ERROR"}'; exit 0 ;; esac
 r="agy $model $effort | $(grep '^YOUR FOCUS:' <<<"$p") | gemini=[$(ls -A "$HOME/.gemini")] neighbor=$(cat "${0%/*}/claude" >/dev/null 2>&1 && echo seen || echo hidden) bus=$( [ -S "${DBUS_SESSION_BUS_ADDRESS#unix:path=}" ] && echo socket || echo none)
@@ -299,6 +304,27 @@ rc=0; "$t/partial/seniors-council/scripts/council-reply.sh" openai "$t/packet" >
 check "partial install: council-reply.sh exits 2 with ask-seniors hint" '[ $rc = 2 ] && grep -q "install ask-seniors alongside seniors-council" "$t/pi1e"'
 rc=0; "$t/partial/ask-juniors/scripts/ask-juniors.sh" "$t/packet" "$t/repo" >"$t/pi2" 2>"$t/pi2e" || rc=$?
 check "partial install: ask-juniors.sh exits 2 with ask-seniors hint" '[ $rc = 2 ] && grep -q "install ask-seniors alongside ask-juniors" "$t/pi2e"'
+
+# A model glob resolves to the newest listed id of the backend's own catalog, never a hidden or non-matching one.
+jq -n '{models: [{slug: "gpt-6.2-astra", visibility: "list"}, {slug: "gpt-6.3-astra", visibility: "list"},
+  {slug: "gpt-6.10-terra", visibility: "list"}, {slug: "gpt-6.9-astra", visibility: "hide"}, {slug: "gpt-reserve", visibility: "list"}]}' \
+  >"$t/codexhome/models_cache.json"
+printf 'cod\tcodex\tgpt-[0-9]*-astra\thigh\tf\nag\tagy\tgemini-[0-9]*-neon\thigh\tf\nno\tcodex\tgpt-[0-9]*-nova\thigh\tf\ncl\tclaude\tclaude-*\thigh\tf\n' >"$t/latest.tsv"
+rc=0; "$run" "$t/latest.tsv" "$t/prompt.md" "$t/packet" >"$t/lt" 2>/dev/null || rc=$?
+check "codex glob runs the newest listed match" '[ $rc = 0 ] && grep -q "^=== cod (gpt-6.3-astra) ===$" "$t/lt" && grep -q "^codex gpt-6.3-astra high " "$t/lt"'
+check "agy glob runs the newest match without effort suffix" 'grep -q "^=== ag (gemini-4.1-neon) ===$" "$t/lt" && grep -q "^agy gemini-4.1-neon high " "$t/lt"'
+check "glob without a match skips the member" 'grep -q "^no skipped: no codex model matches gpt-\[0-9\]\*-nova$" "$t/lt"'
+check "glob on another backend skips the member" 'grep -q "^cl skipped: a model glob needs backend codex or agy$" "$t/lt"'
+
+# Column 6 for agy is a fallback list of account homes: an account out of quota hands over to the next one.
+for a in spent ok; do mkdir -p "$t/ag-$a/.gemini/antigravity-cli"; echo "$a" >"$t/ag-$a/.gemini/antigravity-cli/antigravity-oauth-token"; done
+printf 'two\tagy\tm\thigh\tf\t%s,%s\none\tagy\tm\thigh\tf\t%s\nnone\tagy\tm\thigh\tf\t%s\n' \
+  "$t/ag-spent" "$t/ag-ok" "$t/ag-spent" "$t/ag-none" >"$t/acct.tsv"
+rc=0; "$run" "$t/acct.tsv" "$t/prompt.md" "$t/packet" >"$t/ac" 2>/dev/null || rc=$?
+check "agy: a spent account falls back to the next, by token file and without the bus" \
+  '[ $rc = 0 ] && grep -qx "agy m@ok high | YOUR FOCUS: f | gemini=\[antigravity-cli\] neighbor=hidden bus=none" "$t/ac"'
+check "agy: the last spent account skips the member with its error" 'grep -qx "one skipped: agy: RESOURCE_EXHAUSTED: quota" "$t/ac"'
+check "agy: an account without a token is not set up" 'grep -qx "none skipped: not set up: env -u DBUS_SESSION_BUS_ADDRESS HOME=$t/ag-none agy" "$t/ac"'
 
 [ $fail = 0 ] && echo "PASS consult"
 exit $fail

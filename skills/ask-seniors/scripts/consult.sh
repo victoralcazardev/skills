@@ -4,7 +4,11 @@
 # Usage: consult.sh [--depth standard|deep] [--with-repo <dir>] [--pool] <pool.tsv> <prompt.md> <packet-file>
 # Pool line: name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]   backend: codex | claude | gs
 # (Gentle Shell) | agy (Antigravity CLI); '#' starts a comment. model may be a fallback list "a,b": when a fails, b answers instead.
-# The login dir (codex, claude; '~' allowed) overrides CODEX_CONSULT_HOME / CLAUDE_CONSULT_DIR for that member.
+# A model with '*' (codex, agy) is a glob: the newest matching id (sort -V) of the backend's catalog answers, so the pool
+# follows new releases (codex: $CODEX_HOME/models_cache.json, listed models only; agy: `agy models`, effort suffix dropped).
+# The login dir (codex, claude; '~' allowed) overrides CODEX_CONSULT_HOME / CLAUDE_CONSULT_DIR for that member; for agy it is
+# an account home whose token file answers (~ = the main account). A list "a,b" is an account fallback: when every
+# model fails on a (out of quota, say), b answers instead.
 # Env: CONSULT_TIMEOUT (seconds per member, default 300),
 #      CONSULT_DEPTH (standard | deep, default standard),
 #      CODEX_CONSULT_HOME (default ${CODEX_HOME:-~/.codex}),
@@ -100,8 +104,9 @@ while IFS=$'\t' read -r name backend model effort focus home || [[ -n $name ]]; 
     { echo "consult: line $n: unknown backend '$backend' or missing field" >&2; exit 2; }
   dup=$(tr , '\n' <<<"$model" | sort | uniq -d | head -1)
   [[ -z $dup ]] || { echo "consult: line $n: model listed twice: $dup" >&2; exit 2; }
-  [[ -z $home || $backend =~ ^(codex|claude)$ ]] || { echo "consult: line $n: a login dir is for codex and claude only" >&2; exit 2; }
-  names+=("$name"$'\x1f'"$backend"$'\x1f'"$model"$'\x1f'"$effort"$'\x1f'"$focus"$'\x1f'"${home/#\~/$HOME}")
+  [[ -z $home || $backend =~ ^(codex|claude|agy)$ ]] || { echo "consult: line $n: a login dir is for codex, claude and agy only" >&2; exit 2; }
+  [[ -z $home || $home =~ ^[^,]+(,[^,]+)*$ ]] || { echo "consult: line $n: bad login dir list '$home'" >&2; exit 2; }
+  names+=("$name"$'\x1f'"$backend"$'\x1f'"$model"$'\x1f'"$effort"$'\x1f'"$focus"$'\x1f'"$home")
 done <"$pool"
 [ ${#names[@]} -gt 0 ] || { echo "consult: no members in $pool" >&2; exit 2; }
 
@@ -244,10 +249,15 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
       { echo "prompt over 120000 bytes, too big for one agy argument: shorten the packet" >&2; return 2; }
     local deny='"command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"' px='' rc=0
     local st='{"toolPermission":"strict","permissions":{"deny":['"$deny"']}}' rt
-    local agy_tok=${AGY_TOKEN_FILE:-$HOME/.gemini/antigravity-cli/antigravity-oauth-token}
+    local agy_tok=${AGY_TOKEN_FILE:-$HOME/.gemini/antigravity-cli/antigravity-oauth-token} acct=${5:-$HOME}
+    # Another account home holds its own token file (agy signs in without D-Bus there); the keyring is the main one's.
+    if [[ $acct != "$HOME" ]]; then
+      agy_tok=$acct/.gemini/antigravity-cli/antigravity-oauth-token
+      [[ -f $agy_tok ]] || { echo "not set up: env -u DBUS_SESSION_BUS_ADDRESS HOME=$acct agy" >&2; return 3; }
+    fi
     rt=/run/user/$(id -u)
     rm -rf "$d/gemini" "$d/bus"; mkdir "$d/gemini"
-    if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] && command -v xdg-dbus-proxy >/dev/null; then
+    if [[ $acct == "$HOME" && -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] && command -v xdg-dbus-proxy >/dev/null; then
       xdg-dbus-proxy "$DBUS_SESSION_BUS_ADDRESS" "$d/bus" --filter --talk=org.freedesktop.secrets & px=$!
       trap 'kill "$px" 2>/dev/null || true; wait "$px" 2>/dev/null || true' EXIT
       for _ in $(seq 50); do [ -S "$d/bus" ] && break; sleep 0.1; done
@@ -275,6 +285,19 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
   esac
 }
 
+newest() { # <backend> <glob> <login dir or "">: the newest model id matching the glob, from the backend's own catalog
+  local ids id best=
+  case $1 in
+  codex) ids=$(jq -r '.models[] | select(.visibility == "list") | .slug' "${3:-$codex_home}/models_cache.json") || return 2 ;;
+  agy) ids=$(agy models 2>/dev/null | cut -f1 | sed -E 's/-(low|medium|high|xhigh)$//') || return 2 ;;
+  *) echo "a model glob needs backend codex or agy" >&2; return 2 ;;
+  esac
+  # shellcheck disable=SC2053  # $2 is the glob
+  while read -r id; do [[ $id != $2 ]] || best=$id; done < <(sort -uV <<<"$ids")
+  [[ -n $best ]] || { echo "no $1 model matches $2" >&2; return 2; }
+  echo "$best"
+}
+
 i=0
 for m in "${names[@]}"; do
   IFS=$'\x1f' read -r name backend model effort focus home <<<"$m"
@@ -291,13 +314,19 @@ for m in "${names[@]}"; do
     printf 'YOUR FOCUS: %s\n' "$focus"
   } >"$d/prompt.md"
   ( IFS=, read -ra models <<<"$model"
+    IFS=, read -ra homes <<<"$home"; [ ${#homes[@]} -gt 0 ] || homes=("")
     : >"$d/err"
+    for hh in "${homes[@]}"; do
+    hh=${hh/#\~/$HOME}
     for mm in "${models[@]}"; do
-      rc=0; ask "$d" "$backend" "$mm" "$effort" "$home" >"$d/answer" 2>"$d/err.try" </dev/null || rc=$?
+      rc=0
+      [[ $mm != *'*'* ]] || mm=$(newest "$backend" "$mm" "$hh" 2>"$d/err.try") || rc=$?
+      [ "$rc" != 0 ] || { ask "$d" "$backend" "$mm" "$effort" "$hh" >"$d/answer" 2>"$d/err.try" </dev/null || rc=$?; }
       if [ "$rc" = 0 ] && grep -q '[^[:space:]]' "$d/answer"; then
-        mv "$d/err.try" "$d/err"; echo "$mm" >"$d/model"; break
+        mv "$d/err.try" "$d/err"; echo "$mm" >"$d/model"; break 2
       fi
       cat "$d/err.try" >>"$d/err"
+    done
     done
     echo "$rc" >"$d/rc" ) &
 done

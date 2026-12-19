@@ -4,7 +4,11 @@
 #   name<TAB>backend<TAB>model<TAB>effort<TAB>focus[<TAB>login dir]
 # Backends: codex | claude | gs | agy.
 #   - model may be a fallback list "a,b" (if a fails, b answers).
-#   - optional 6th column overrides the codex/claude login dir for that member ('~' allowed).
+#   - to follow new releases, use a glob (codex, agy: newest matching id, e.g. gpt-[0-9]*-astra) or a claude alias
+#     (opus, fable, sonnet: always the latest of that line) instead of a fixed id.
+#   - optional 6th column overrides the codex/claude login dir for that member ('~' allowed); for agy it is an
+#     account home with its own token file ('~' = the main account). A list "a,b" falls back to b when a fails
+#     (out of quota, say).
 #   - for backend gs: find ids with `gentle-shell -- --list-models <query>` -> "<provider>/<model>".
 #   - for backend agy: find ids with `agy models` (without -low/-high suffix); effort is low|medium|high|xhigh.
 # Quick test:
