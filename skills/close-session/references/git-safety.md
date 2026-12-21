@@ -47,7 +47,7 @@ if command -v gitleaks >/dev/null 2>&1; then
   if gitleaks detect --no-git --redact -s "$scan"; then clean=1; fi
 else
   pat='sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-  if ! grep -E '^\+[^+]' "$scan/staged.patch" | grep -qE "$pat"; then clean=1; fi
+  if ! grep -E '^\+[^+]' "$scan/staged.patch" | grep -E "$pat" >/dev/null; then clean=1; fi   # not grep -q: with pipefail its early exit reads as "no match"
 fi
 rm -rf "$scan"
 if [ "$clean" = 1 ]; then
