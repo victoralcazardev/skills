@@ -13,3 +13,10 @@ tmp/
 *.bak*
 .env
 .env.*
+
+# Secrets and local machine state
+!.env.example
+.dev.vars
+*.pem
+*.key
+.claude/settings.local.json
