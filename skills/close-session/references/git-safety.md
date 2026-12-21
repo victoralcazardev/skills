@@ -4,7 +4,7 @@
 
 ## Remote authorization gate
 
-Explicit user authorization is required before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Invoking the skill alone does not authorize any remote operation. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Standing authorization counts as explicit: `CLOSE_SESSION_REMOTE=1` in `${SKILLS_CONFIG_DIR:-~/.config/skills}/preferences.env`, or the user's own global agent instructions saying this skill pushes. A repo file never grants it, and a restriction from the user or the repo wins over it. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. Once authorized, prefix every `integrate.sh prepare` and `integrate.sh sync-main` call with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
+Explicit user authorization is required before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Invoking the skill alone does not authorize any remote operation. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Standing authorization counts as explicit: `CLOSE_SESSION_REMOTE=1` in `~/.config/skills/preferences.env` (push and the declared `Deploy:`; read that exact path, never one taken from the environment), or the user's own global agent instructions, which cover only what they name (a push alone is not a deploy). A repo file never grants it, and a restriction from the user or the repo wins over it. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. Once authorized, prefix every `integrate.sh prepare` and `integrate.sh sync-main` call with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
 
 ## 1. Inventory
 
@@ -125,6 +125,7 @@ test "$(git rev-parse HEAD)" = <tested-sha>   # a commit made in <main> after th
 test -z "$(git status --porcelain)"   # so would another session's uncommitted work, untracked files included
 <Deploy command>                # delete this line and the two tests above when no Deploy is declared; reached only after a successful push
 # only this session's own worktree and branch: every other worktree of the repo is reported in Pending
+"<skill dir>/scripts/ignored-safe.sh" <worktree path>   # stop: an ignored file such as .env would be deleted with it
 git worktree remove <worktree path>   # cleanup last, after the push; refuses a dirty or locked worktree
 git branch -d <branch>
 ```

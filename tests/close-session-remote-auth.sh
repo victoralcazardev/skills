@@ -64,6 +64,8 @@ test_static_contract() {
     fi
     grep -q 'after.*push exit' "$f" || fail "static: $base lacks push-before-sync-main prose"
   done
+  grep -B1 -F 'git worktree remove <worktree path>' "$safety" | grep -Fq 'ignored-safe.sh' || \
+    fail "static: parent handoff removes the worktree without checking ignored files"
   grep -Fq 'while `<main>` is at `<tested-sha>` and clean' "$skill" || \
     fail "static: SKILL.md lost clean <main> at <tested-sha> before deploy"
   d1=$(grep -nF 'test "$(git rev-parse HEAD)" = <tested-sha>' "$safety" | head -1 | cut -d: -f1 || true)
