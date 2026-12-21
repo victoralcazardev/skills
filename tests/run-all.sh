@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline test gate: runs every tests/*.sh sequentially and fail-fast under one shared scratch dir.
+# Offline test gate: runs every tests/*.sh, TEST_JOBS at a time (default 4), under one scratch dir.
 set -euo pipefail
 
 while IFS= read -r var; do
@@ -13,19 +13,19 @@ root=$(mktemp -d "$scratch/skills-tests.XXXXXX")
 trap 'rm -rf "$root"' EXIT
 export TMPDIR="$root"
 
-ok=0
-for script in "$here"/*.sh; do
-  [ -f "$script" ] || continue
-  name=$(basename "$script")
-  [ "$name" = run-all.sh ] && continue
-  if bash "$script"; then
-    printf '%s: ok\n' "$name"
-    ok=$((ok + 1))
-  else
-    rc=$?
-    printf '%s: FAIL (exit %s)\n' "$name" "$rc"
-    printf 'gate: %s ok, 1 failed (stopped at %s)\n' "$ok" "$name" >&2
-    exit 1
-  fi
-done
-printf 'gate: %s ok, 0 failed\n' "$ok"
+# Each suite gets its own TMPDIR and log, printed whole when it ends; a failure does not stop the others.
+run_one() {
+  name=$(basename "$1")
+  mkdir "$TMPDIR/$name.d"
+  rc=0; TMPDIR="$TMPDIR/$name.d" bash "$1" >"$TMPDIR/$name.log" 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then echo "$name: ok" >>"$TMPDIR/$name.log"; else echo "$name: FAIL (exit $rc)" >>"$TMPDIR/$name.log"; touch "$TMPDIR/$name.failed"; fi
+  cat "$TMPDIR/$name.log"
+}
+export -f run_one
+jobs=${TEST_JOBS:-4}
+find "$here" -maxdepth 1 -name '*.sh' ! -name run-all.sh -print0 | sort -z |
+  xargs -0 -n 1 -P "$jobs" bash -c 'run_one "$1"' _
+total=$(find "$root" -maxdepth 1 -name '*.log' | wc -l)
+failed=$(find "$root" -maxdepth 1 -name '*.failed' | wc -l)
+printf 'gate: %s ok, %s failed\n' "$((total - failed))" "$((failed))"
+[ "$failed" -eq 0 ]
