@@ -12,7 +12,9 @@ metadata:
 
 ## Activation Contract
 
-Use when the session must stop soon and the work has to survive into a new session with another agent. The handoff is saved first, always; the skill then measures the remaining quota itself and does the extras only with confirmed headroom: the user's wording never decides it. It saves and hands off; it does not publish.
+Use when the session must stop soon and the work has to survive into a new session with another agent. The handoff is always saved before any extra; the skill measures the remaining quota itself and does the extras only with confirmed headroom: the user's wording never decides it. It saves and hands off; it does not publish.
+
+A session that changed no files has nothing to commit: skip Steps 1-3 and give the handoff in chat (goal, findings, next step). A plain goodbye with no unfinished work needs no checkpoint at all.
 
 Use something else when the work is finished and should be pushed or deployed: `close-session`.
 
@@ -31,7 +33,7 @@ Run one shell call using the optional local quota hook:
 ```bash
 hook="${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/quota-check.sh"
 if [ -x "$hook" ]; then
-  "$hook"
+  timeout 15 "$hook" || echo "unmeasured"   # a hung probe must never cost the handoff
 else
   echo "unmeasured"
 fi

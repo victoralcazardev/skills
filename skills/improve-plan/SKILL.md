@@ -17,7 +17,7 @@ Use something else when:
 
 ## Hard Rules
 
-- **Plan only, no source edits:** update the plan file in place when it has one; otherwise return the improved plan in chat.
+- **Plan only, no source edits:** update the plan file in place when it has one; otherwise return the improved plan in chat. When the user asked only to review it, change no file: report the findings and proposed changes in chat.
 - **Verify every fact against the repo:** check every path, symbol, command, and test runner named in the plan. Tag every assumption `checked: <evidence>`, `user-stated`, or `unverified`.
 - **Keep settled user decisions:** change one only for a correctness or security reason, and state why.
 - **Enforce bounded task cards:** split oversized or ambiguous tasks into numbered subtasks, one observable behavior each. Every card specifies its ID and behavior plus `Allowed paths`, `Dependencies`, `Check`, `Done when`, and `Stop rule` (optional `Prohibited` and `Human gate`).
@@ -25,7 +25,7 @@ Use something else when:
 - **Flag unresolved decisions:** list each unresolved decision explicitly and keep dependent tasks blocked/unready; do not guess an answer.
 - **Prune unnecessary work:** remove unnecessary, speculative, or duplicate tasks and report them under `Pruned`.
 - **Respect host scheduling:** the host owns dispatch and timing; serial ordering does not mandate inline execution.
-- **Close every open decision once:** batch all remaining questions (including `human gate` boundaries) into one interaction before emitting the final handoffs, so autonomous runs never need to ask.
+- **Close every open decision once:** batch all remaining questions (including `human gate` boundaries) into one interaction before emitting the final handoffs, so autonomous runs never need to ask. Record each approval on its card as `Human gate: authorized (<scope>)`; the executor does not ask for it again.
 - **Research only named uncertainties** via `internet-scouts` (if installed); without internet access, mark `unverified` and continue.
 
 ## Decision Gates

@@ -75,7 +75,7 @@ Stop and wait for explicit user confirmation (or requested edits) before proceed
 After explicit confirmation:
 1. Create `"$config_dir"` (`mkdir -p`) and write only the confirmed files.
 2. Run the verification checks from [templates](references/templates.md):
-   - Every written `*-pool.tsv`: valid TAB-separated 5- or 6-column rows, valid member names (`[A-Za-z0-9_-]+`), valid backends (`codex|claude|gs|agy` for seniors; `codex|claude|gs` for juniors), no duplicate fallback models, column 6 used only on `codex`/`claude`.
+   - Every written `*-pool.tsv`: valid TAB-separated 5- or 6-column rows, valid member names (`[A-Za-z0-9_-]+`), valid backends (`codex|claude|gs|agy` for seniors; `codex|claude|gs` for juniors), no duplicate fallback models, column 6 used only on `codex`/`claude`, or `agy` in the senior pool.
    - `preferences.env` (if written): `bash -n` syntax check and secret-pattern check.
    - `quota-check.sh` (if written): `chmod +x` and `bash -n` syntax check.
 3. Report the summary and an optional manual smoke-test command from [templates](references/templates.md) (substituting the resolved `ask-seniors` path from Step 1 when known).

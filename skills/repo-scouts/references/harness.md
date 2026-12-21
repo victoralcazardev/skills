@@ -2,6 +2,8 @@
 
 Pick the cheapest read-only subagent available in your active harness and dispatch disjoint scouts in parallel in a single assistant turn.
 
+When the user's or host's instructions name a dispatcher or model for exploration, use that and ignore this table.
+
 | Harness | Recommended mechanism | Model / sandbox notes |
 | --- | --- | --- |
 | **Claude Code** | `Agent` (or `Task`) tool with `subagent_type: "Explore"` or a read-only explore prompt; launch all disjoint scouts in one turn | Pass `model: "haiku"` (aliases: `haiku`, `sonnet`, `opus`) so exploration stays fast and cheap; built-in `Explore` is not guaranteed cheap without an explicit alias. Check `/tasks` to verify active subagent models (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` or `availableModels` can override per-call `model`). |

@@ -83,8 +83,8 @@ The states in [workflow](workflow.md), unchanged.
 - Never ask.
 - Ambiguity: choose the smallest change that keeps the suite green, matches the vision/design, and
   stays reversible. Log the decision in `RUN-LOG.md`.
-- Human gates: mark the task `waiting-human` and continue. Dependencies may treat `waiting-human` as
-  satisfied; record that assumption in `RUN-LOG.md`.
+- Human gates: mark the task `waiting-human` and continue with independent tasks. Its dependents wait
+  too: only `done` or `reviewed` satisfies a dependency.
 
 ## Failure budget
 

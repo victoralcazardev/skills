@@ -2,6 +2,8 @@
 
 Pick the cheapest **network-capable**, read-only path in your active harness and dispatch disjoint scouts in parallel in one assistant turn. Some harnesses isolate read-only code-research subagents without network access — check the table below before launching.
 
+When the user's or host's instructions name a dispatcher or model for exploration, use that and ignore this table.
+
 | Harness | Recommended mechanism | Network & model notes |
 | --- | --- | --- |
 | **Claude Code** | `Agent` (or `Task`) tool with a read-only web-scout prompt and `model: "haiku"` using web search/fetch tools (`WebSearch`, `WebFetch`); launch disjoint scouts in one turn | Aliases only (`haiku`, `sonnet`, `opus`); built-in `Explore` is not cheap by default. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` or `availableModels` can silently override per-call `model` — check `/tasks` (see https://code.claude.com/docs/en/sub-agents). |

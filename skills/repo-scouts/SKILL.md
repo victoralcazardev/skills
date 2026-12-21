@@ -31,7 +31,8 @@ Use something else when:
 | 1–3 known files or a single grep | Read directly; skip scouts |
 | One unfamiliar subsystem or flow | 1–2 scouts (e.g., core logic + callers/tests) |
 | Cross-cutting feature, multi-layer trace, or large repo area | 2–4 scouts in parallel in one assistant turn, disjoint boundaries |
-| Over 5 scouts, or a second exploration round on the same area | Ask the user first |
+| One narrow follow-up (check a cited line, trace one more caller) | Do it, no question |
+| Over 5 scouts, or a second full round on the same area | Ask the user first |
 
 ## Execution Steps
 

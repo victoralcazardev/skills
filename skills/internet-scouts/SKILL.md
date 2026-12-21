@@ -37,7 +37,8 @@ Deep-report research skills write long-form research files; `document-knowledge`
 | One fact | 1 scout, 3–5 searches (default) |
 | Comparison of options | 2–3 scouts, one per option or angle |
 | Broad survey | Up to 5 scouts with non-overlapping boundaries |
-| Over 5 scouts, or a second round on the same decision | Ask the user first |
+| One narrow follow-up (verify a citation, check a newer release) | Do it, no question |
+| Over 5 scouts, or a second full round on the same decision | Ask the user first |
 | Source >12 months old on a fast-moving topic (APIs, models, versions, pricing, flags) | Flag `stale?` and check newer release notes/changelogs before deciding |
 | Official and field sources disagree | Report both with dates/versions; say which fits this setup |
 | Finding useful beyond this task | Invite the user to persist it with `document-knowledge`; write nothing until they agree |

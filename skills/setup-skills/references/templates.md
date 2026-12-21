@@ -51,7 +51,7 @@ Used by `ask-seniors` and `seniors-council`.
     - For `agy`: find IDs with `agy models` (omit `-low`/`-high` suffix).
   - `effort`: `low` | `medium` | `high` (or `xhigh` where supported).
   - `focus`: short strategic lens for that reviewer.
-  - `login dir` (optional 6th column): `codex` and `claude` backends only (`~` allowed).
+  - `login dir` (optional 6th column): `codex`, `claude` and `agy` (an account home) only; `~` and a fallback list `a,b` allowed.
 - **Family weighting:** Aim for 1 strong model per provider family. Adding 2 models from the same provider family counts as 1 family when weighing agreement, because same-family models share blind spots.
 
 ### Starter template (generic public example — keep only installed backends)
@@ -142,7 +142,7 @@ validate_pool() {
     [[ $model =~ ^[^,[:space:]]+(,[^,[:space:]]+)*$ && -n ${effort:-} && -n ${focus:-} ]] || { echo "FAIL $file:$n: missing or invalid model/effort/focus" >&2; return 1; }
     dup=$(tr , '\n' <<<"$model" | sort | uniq -d | head -1)
     [ -z "$dup" ] || { echo "FAIL $file:$n: duplicate fallback model '$dup'" >&2; return 1; }
-    [[ -z ${login:-} || $backend =~ ^(codex|claude)$ ]] || { echo "FAIL $file:$n: column 6 login dir is for codex/claude only" >&2; return 1; }
+    [[ -z ${login:-} || $backend != gs ]] || { echo "FAIL $file:$n: column 6 login dir is for codex/claude/agy only" >&2; return 1; }
     members=$((members + 1))
   done <"$file"
   [ "$members" -gt 0 ] || { echo "FAIL $file: no active members" >&2; return 1; }

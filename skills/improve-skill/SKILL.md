@@ -53,8 +53,8 @@ Optional specialist skills (with built-in fallbacks):
    | Quality: done the user's way? | Correct result with unrequested initiative | One rule with its reason |
 
    Done when the cause points to one section.
-3. **Define baseline evals & rewrite.** Before editing, define 2–3 fast regression cases (trigger, behavior, negative near-miss) using [evals](references/evals.md). Then rewrite only the diagnosed section under the hard rules and built-in checklist (or consult `skill-improver` / `skill-creator` if installed).
-4. **Verify before and after in a clean context.** Run the 2–3 cases against the edited skill in a clean subagent without this conversation (or a fresh turn if subagents are unavailable):
+3. **Define baseline evals & rewrite.** Before editing, define 2–3 fast regression cases (trigger, behavior, negative near-miss) using [evals](references/evals.md), run them against the unedited skill in a clean context, and record each result: without that baseline there is no `FAIL -> PASS`. Then rewrite only the diagnosed section under the hard rules and built-in checklist (or consult `skill-improver` / `skill-creator` if installed).
+4. **Verify after, in a clean context.** Run the same 2–3 cases against the edited skill in a clean subagent without this conversation (or a fresh turn if subagents are unavailable):
    - Activation: positive trigger(s) + near-miss negative case(s).
    - Consistency: repeat the failing behavior case (up to 3x) and compare structure + negative boundary case.
    - Quality: failing behavior case + 1 already-working realistic case + 1 negative boundary case.

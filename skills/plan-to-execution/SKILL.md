@@ -41,7 +41,7 @@ Planning alone authorizes neither source edits nor commits; write planning docum
 ## Execution Steps
 
 1. Verify authority, plan, repo state, commands, and decisions; label unknowns. Use `repo-scouts` (and `internet-scouts` for external docs, if installed) to verify paths and commands in parallel when faster than serial reads.
-2. Build the traceable dependency graph and concise guide; split aggregate work into behavior-sized micro-slice cards.
+2. Build the traceable dependency graph and concise guide; split aggregate work into behavior-sized micro-slice cards. Keep the source plan's task IDs and carry over its `Dependencies`, `Check`, `Done when`, `Human gate` and `Blocked by`; from then on the ledger, not the source plan, records progress.
 3. Add the single ledger, lazy-loaded cards, and executor/resume/reviewer prompts using [workflow](references/workflow.md) and [templates](assets/templates.md).
 4. Validate paths, requirement coverage, gates, DAG, and a simulated interruption; offer a first-unit pilot when useful. Prompts start from the resolved repository root and its instructions.
 5. Return the plan, unresolved decisions, authorization gaps, and exact next action. Never claim an unrun check or granted approval.

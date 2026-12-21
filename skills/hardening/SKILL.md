@@ -19,6 +19,7 @@ For a single known bug, deep architecture redesign, or pre-merge diff review, us
 ## Hard Rules
 
 - **Zero source edits before the user accepts findings.** Phase 1 ends at the proposal; acceptance authorizes only the accepted finding IDs.
+- **Acceptance can come with the request.** "Audit it and fix what you find" accepts the fast-path findings in advance: show the table and go on to Phase 2 for those. Large findings and anything that changes expected behavior still wait.
 - **Phase 2 applies only the accepted finding IDs.** Never apply unaccepted or rejected findings, and never bundle extras into an accepted change.
 - **Every finding carries all five fields:** Evidence (`path:line` or command output), Consequence (concrete impact or failure mode), Fix (proposed change), Risk (regression or change risk), and Check (exact verification command or scenario). Drop any finding missing a field, without evidence, or without a real consequence.
 - **Compose with `ask-juniors`:** verified advice from juniors (or an audit) confirms a finding is real; it never authorizes edits, and findings from `ask-juniors` enter the proposal table and wait for explicit user acceptance.
@@ -44,7 +45,7 @@ Classify each accepted finding:
 1. **Scope.** Take the target the user named. Without one, take the current diff or branch. If the scope is still ambiguous, ask one question.
 2. **Understand.** Read the flow, callers, contracts, tests, configuration and conventions. Run the existing focused tests once for a baseline. For a large target, map independent areas in parallel using `repo-scouts` (and `internet-scouts` for external facts) if available, or parallel read-only subagents / direct reads otherwise.
 3. **Audit.** Check against [lenses](references/lenses.md): correctness, error handling, security, types and contracts, dead code and redundancy, simplicity, performance, robustness, **observability**, tests, readability, and integration and docs. Keep only findings that fill all five fields (Evidence, Consequence, Fix, Risk, Check). For a large target, run one read-only subagent per area or lens in parallel (when supported); verify each finding's evidence yourself. If you run `ask-juniors`, its verified points enter the proposal table as findings and still wait for acceptance.
-4. **Propose (Phase 1 stops here).** Fill the findings table in [templates](assets/templates.md) with the five required fields plus severity and route, ordered by impact. Stop and let the user accept or reject finding IDs. Make zero edits.
+4. **Propose (Phase 1 stops here).** Fill the findings table in [templates](assets/templates.md) with the five required fields plus severity and route, ordered by impact. Stop and let the user accept or reject finding IDs, except those the request already accepted. Make zero edits.
 5. **Apply (Phase 2).** Touch only accepted finding IDs; rerun each accepted finding's Check.
    - Fast path: implement each accepted item with a test that fails before and passes after. Update the affected docs and help text. Run the finding's Check, the focused tests and the suite.
    - Plan items: hand them to `write-plan` / `improve-plan` (and `/plan-to-execution` when the decision gate says so) if available; otherwise write a concise plan file under `docs/plans/<slug>.md` or the repo's existing notes directory.
