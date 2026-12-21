@@ -298,5 +298,27 @@ check [ "$rc" = 0 ]
 check grep -qF "dirty: $dirty (branch: feat/dirty)" <<<"$out"
 check grep -qF "dirty: $wt_ignored (branch: feat/ignored) ignored: local.cfg notes/.env" <<<"$out"
 
+# 11. A comparison that fails (git cherry or rev-list) never counts as integrated.
+for broken in cherry rev-list; do
+  cat >"$slowbin/git" <<EOF
+#!/usr/bin/env bash
+[ "\${3-}" != "$broken" ] || exit 128
+exec "$real_git" "\$@"
+EOF
+  wt_cmp=$t/wt-cmp-$broken
+  wt --detach "$wt_cmp"
+  set +e; out=$(PATH="$slowbin:$PATH" "$clean" "$t/main" --apply 2>&1); set -e
+  check [ -d "$wt_cmp" ]
+  check grep -qF "unmerged: $wt_cmp (could not compare" <<<"$out"
+done
+# The commit recipe leaves another session's staged file out of the commit.
+git init -q "$t/idx"; (
+  cd "$t/idx"; git commit -q --allow-empty -m base
+  echo theirs >theirs.txt; git add theirs.txt; echo mine >mine.txt; git add mine.txt
+  eval "$(grep -F 'git commit -m "<type>' "$repo/skills/close-session/references/git-safety.md" | sed 's/<explicit paths>/mine.txt/')" >/dev/null
+)
+check [ "$(git -C "$t/idx" show --name-only --format= HEAD)" = mine.txt ]
+check [ "$(git -C "$t/idx" diff --cached --name-only)" = theirs.txt ]
+
 [ $fail -eq 0 ] && echo "OK cleanup-worktree: classes, ignores, merges, default resolution, recipe, slow listing"
 exit $fail

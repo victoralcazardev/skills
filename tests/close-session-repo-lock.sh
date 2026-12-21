@@ -161,6 +161,21 @@ test_malformed_metadata() {
   if [ "$failures" -eq "$before" ]; then printf 'ok: malformed metadata uses grace period\n'; fi
 }
 
+# --- c2) a live --pid owner keeps an old lock; a reused PID does not ---------
+test_live_pid_never_expires() {
+  local repo lock before rc
+  repo=$(new_repo); lock="$(common_dir "$repo")/close-session.lock"; before=$failures
+  "$script" acquire "$repo" --pid $$ 0 >/dev/null
+  sed -i.bak 's/^ts=.*/ts=1/' "$lock/owner" && rm -f "$lock/owner.bak"
+  rc=0; REPO_LOCK_POLL_S=0.05 "$script" acquire "$repo" thief 0 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "live-pid: an old lock of a live process was reclaimed"
+  sed -i.bak 's/^start=.*/start=1/' "$lock/owner" && rm -f "$lock/owner.bak"
+  rc=0; REPO_LOCK_POLL_S=0.05 "$script" acquire "$repo" next 0 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || fail "live-pid: a lock left by a reused PID was not reclaimed"
+  "$script" release "$repo" next >/dev/null 2>&1 || true
+  if [ "$failures" -eq "$before" ]; then printf 'ok: a live pid keeps its lock, a reused pid does not\n'; fi
+}
+
 # --- d) strict wrong-owner release ------------------------------------------
 test_wrong_owner_release() {
   local repo lock rc max before
@@ -321,6 +336,7 @@ test_malformed_metadata
 test_wrong_owner_release
 test_race_unlocked
 test_race_stale
+test_live_pid_never_expires
 
 if [ "$failures" -gt 0 ]; then
   printf 'repo-lock tests: %d failure(s)\n' "$failures" >&2

@@ -4,8 +4,8 @@
 #   repo-lock.sh acquire <repo-path> [--pid <live-pid> | <lease-token>] [timeout-seconds]
 #   repo-lock.sh release <repo-path> <owner-id>
 # Prints "<owner-id>" on stdout on acquire.
-# Stale locks (older than REPO_LOCK_STALE_S, default 1800, dead --pid, or
-# missing metadata older than REPO_LOCK_META_GRACE_S, default 5) are reclaimed
+# A --pid lock is stale only when that process is gone (its start time tells a reused PID apart), however
+# long it runs. Stale locks (leases older than REPO_LOCK_STALE_S, default 1800, dead --pid, or missing metadata older than REPO_LOCK_META_GRACE_S, default 5) are reclaimed
 # under a short-lived reclaim mutex via atomic rename.
 set -euo pipefail
 [ $# -ge 2 ] || { echo "usage: repo-lock.sh acquire|release <repo-path> [--pid <pid>|<owner>] [timeout-s]" >&2; exit 2; }
@@ -52,6 +52,14 @@ dir_age() {
   echo $((now - m))
 }
 
+pid_start() { # process start time: /proc on Linux, ps elsewhere; empty when unknown
+  if [ -r "/proc/$1/stat" ]; then
+    sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20
+  else
+    ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' '_' || true
+  fi
+}
+
 is_stale() {
   [ -d "$lock" ] || return 1
   if [ ! -f "$meta" ]; then
@@ -73,6 +81,12 @@ is_stale() {
   now=$(date +%s)
   if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
     return 0
+  fi
+  local start
+  start=$(awk -F= '$1=="start"{print $2}' "$meta" 2>/dev/null || true)
+  if [[ $pid =~ ^[0-9]+$ ]] && [ -n "$start" ]; then
+    [ "$(pid_start "$pid")" != "$start" ]
+    return
   fi
   if [[ $ts =~ ^[0-9]+$ ]] && [ $((now - ts)) -ge "$stale_after" ]; then
     return 0
@@ -126,7 +140,7 @@ write_metadata() {
   current_tmp="$lock/.owner.$$"
   {
     printf 'owner=%s\n' "$owner"
-    if [ "$pid_mode" = 1 ]; then printf 'pid=%s\n' "$owner"; fi
+    if [ "$pid_mode" = 1 ]; then printf 'pid=%s\nstart=%s\n' "$owner" "$(pid_start "$owner")"; fi
     printf 'ts=%s\n' "$(date +%s)"
   } >"$current_tmp"
   mv -f "$current_tmp" "$meta"

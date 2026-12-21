@@ -39,9 +39,11 @@ If it exists, the gate is the hook itself, run from the repo root: `"$hook" orig
 
 Pick the scanner before acting on its result: `gitleaks` when installed, otherwise the prefix scan, both over the same staged patch in a throwaway directory outside the repo. `--redact` and the fallback never print the matched text.
 
+The index may already hold another session's staged work: name the paths in every command, so it is neither scanned as yours nor committed. If `git diff --cached --name-only` already lists one of your paths before the `git add`, stop: Pending.
+
 ```bash
 git add <explicit paths>
-scan=$(mktemp -d); git diff --cached > "$scan/staged.patch"   # throwaway, never inside the repo
+scan=$(mktemp -d); git diff --cached -- <explicit paths> > "$scan/staged.patch"   # throwaway, never inside the repo
 clean=0
 if command -v gitleaks >/dev/null 2>&1; then
   if gitleaks detect --no-git --redact -s "$scan"; then clean=1; fi
@@ -51,7 +53,7 @@ else
 fi
 rm -rf "$scan"
 if [ "$clean" = 1 ]; then
-  git commit -m "<type>(<scope>): <summary>"
+  git commit -m "<type>(<scope>): <summary>" -- <explicit paths>   # only these; other staged files stay staged
 else
   git restore --staged <paths>              # a hit: nothing is committed; list the file names in Pending
 fi
@@ -91,8 +93,9 @@ Pushing the tested commit, not the name `<default>`, keeps out a commit another 
 git -C <main> branch --show-current                     # must be <default>; otherwise Pending and stop this section
 git -C <main> status --porcelain --untracked-files=no   # output: another session's work; it stays, and the deploy waits (section 6)
 git fetch origin                                         # remote operation: only after explicit authorization
-git merge-base --is-ancestor origin/<default> <default>   # exit 0: <default> is ahead or equal
-git merge-base --is-ancestor <default> origin/<default>   # exit 0: origin is ahead
+if git merge-base --is-ancestor origin/<default> <default>; then echo "ahead or equal"   # inside if: a bare "no" would end a fail-fast shell
+elif git merge-base --is-ancestor <default> origin/<default>; then echo "origin ahead"
+else echo "diverged"; fi
 ```
 
 - `<default>` ahead or equal: `<tested-sha>` is HEAD. When `<main>` holds another session's work, gate and push from a clean detached snapshot, because a gate or `pre-push` in `<main>` would test that work too: `snap_dir=$(mktemp -d); snap="$snap_dir/snap"`, `git worktree add --detach "$snap" <tested-sha>`, the gate inside `$snap`, `git -C "$snap" push origin <tested-sha>:refs/heads/<default>`, `git worktree remove "$snap"; rmdir "$snap_dir"`.
@@ -156,12 +159,13 @@ git -C <main> branch -d <branch>                                   # refuses unm
 
 Any check failing keeps the worktree **and** the branch: Pending as `ready to remove: <path>` or `unmerged: <path>`. A harness that refuses `git -C <main>` leaves the removal to the Parent handoff.
 
-**Submodules:** git refuses every `git worktree remove` of a worktree with submodules. Only then, after the recipe's checks and these three print nothing, use a single `--force`; it deletes the submodule repositories under `.git/worktrees/<name>/modules/`, so a submodule stash or local-only branch would be lost:
+**Submodules:** git refuses every `git worktree remove` of a worktree with submodules. Only then, after the recipe's checks and these four print nothing, use a single `--force`; it deletes the submodule repositories under `.git/worktrees/<name>/modules/`, so a submodule stash or local-only branch would be lost:
 
 ```bash
 git -C <path> status --porcelain --ignore-submodules=none   # must be empty: nothing uncommitted, submodules included
 { git cherry <default> <branch> | grep '^+' || true; }      # must be empty: every commit is in <default>
 git -C <path> submodule foreach --quiet --recursive 'git stash list; git log --oneline --branches --not --remotes'  # must be empty: no submodule stash or unpushed branch
+git -C <path> submodule foreach --quiet --recursive '"<skill dir>/scripts/ignored-safe.sh" "$PWD"'                    # must be empty and exit 0: no ignored file such as .env inside a submodule
 git -C <main> worktree remove --force <path>
 ```
 

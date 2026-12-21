@@ -4,7 +4,8 @@
 #
 #   integrate.sh prepare <worktree> <default> <gate command>
 #     In the session's clean worktree: fetch, merge origin/<default> (never rebase: the SHA is what gets
-#     gated), run the gate, print the tested SHA on stdout. Exit 2 dirty, 3 conflict (merge aborted), 4 gate,
+#     gated), run the gate (bash -eo pipefail), print the tested SHA on stdout. Exit 2 dirty, 3 conflict (merge
+#     aborted, or not started when it would replace an ignored file), 4 gate,
 #     5 remote operations not authorized (set CLOSE_SESSION_REMOTE_AUTHORIZED=1 after explicit user
 #     authorization; nothing remote runs without it).
 #   integrate.sh sync-main <main> <default>
@@ -28,15 +29,25 @@ case $cmd in
     require_remote_auth
     [ -z "$(git -C "$wt" status --porcelain)" ] || { echo "dirty: $wt (commit the session work first)" >&2; exit 2; }
     git -C "$wt" fetch -q origin
+    # A merge silently replaces an ignored file (.env, local.cfg) that origin now tracks; --no-overwrite-ignore
+    # only covers fast-forwards. The worktree is clean, so an incoming new path that already exists is ignored.
+    while IFS= read -r -d '' f; do
+      if [ -e "$wt/$f" ] || [ -L "$wt/$f" ]; then
+        echo "conflict: origin/$default adds $f, which exists as an ignored file in $wt" >&2; exit 3
+      fi
+    done < <(git -C "$wt" diff -z --name-only --no-renames --diff-filter=A HEAD "origin/$default")
     if ! git -C "$wt" merge -q --no-edit "origin/$default" >&2; then
       git -C "$wt" merge --abort >&2 2>&1 || true
       echo "conflict: merge of origin/$default aborted in $wt" >&2
       exit 3
     fi
-    (cd "$wt" && bash -c "$gate") >&2 || { echo "gate failed: $gate" >&2; exit 4; }
-    # A gate that leaves changes behind did not test the commit about to be pushed.
-    [ -z "$(git -C "$wt" status --porcelain)" ] || { echo "gate failed: it left $wt dirty" >&2; exit 4; }
-    git -C "$wt" rev-parse HEAD
+    tested=$(git -C "$wt" rev-parse HEAD)
+    (cd "$wt" && bash -eo pipefail -c "$gate") >&2 || { echo "gate failed: $gate" >&2; exit 4; }
+    # A gate that leaves changes or commits behind did not test the commit about to be pushed.
+    left=$(git -C "$wt" status --porcelain) || { echo "gate failed: cannot read the state of $wt" >&2; exit 4; }
+    [ -z "$left" ] || { echo "gate failed: it left $wt dirty" >&2; exit 4; }
+    [ "$(git -C "$wt" rev-parse HEAD)" = "$tested" ] || { echo "gate failed: it moved HEAD of $wt" >&2; exit 4; }
+    echo "$tested"
     ;;
   sync-main)
     [ $# -eq 2 ] || usage

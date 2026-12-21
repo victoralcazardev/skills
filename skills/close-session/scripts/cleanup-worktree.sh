@@ -125,18 +125,21 @@ process_entry() {
     echo "dirty: $wt (branch: ${br:-detached}) ignored: $ignored"
     return 0
   fi
-  if [ -n "$target" ]; then
-    local unmerged merges
-    unmerged=$( { git -C "$main" cherry "$ref" "$target" 2>/dev/null | grep -c '^+' || true; } )
-    merges=$( { git -C "$main" rev-list --merges "$target" --not "$ref" 2>/dev/null | grep -c '' || true; } ) # cherry omits merges
-    if [ "$merges" -gt 0 ]; then
-      echo "unmerged: $wt ($unmerged commits on $label not in $ref, $merges merge commits)"
-      return 0
-    fi
-    if [ "$unmerged" -gt 0 ]; then
-      echo "unmerged: $wt ($unmerged commits on $label not in $ref)"
-      return 0
-    fi
+  local unmerged merges
+  # A comparison that fails proves nothing: never fall through to removal.
+  if [ -z "$target" ] || ! unmerged=$(git -C "$main" cherry "$ref" "$target" 2>/dev/null) ||
+    ! merges=$(git -C "$main" rev-list --count --merges "$target" --not "$ref" 2>/dev/null); then # cherry omits merges
+    echo "unmerged: $wt (could not compare ${label:-HEAD} with $ref)"
+    return 0
+  fi
+  unmerged=$(grep -c '^+' <<<"$unmerged" || true)
+  if [ "$merges" -gt 0 ]; then
+    echo "unmerged: $wt ($unmerged commits on $label not in $ref, $merges merge commits)"
+    return 0
+  fi
+  if [ "$unmerged" -gt 0 ]; then
+    echo "unmerged: $wt ($unmerged commits on $label not in $ref)"
+    return 0
   fi
   if [ "$apply" = 1 ]; then
     if git -C "$main" worktree remove "$wt" 2>/dev/null; then

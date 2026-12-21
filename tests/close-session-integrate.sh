@@ -324,5 +324,28 @@ d_pending=""
 [ "$d_rc" = 128 ] && d_pending="Pending: fetch failed"
 check "$d_pending" "Pending: fetch failed" "fetch-fail pending recovery"
 
+# (e) origin starts tracking a path that is an ignored file here: refused before the merge, file intact.
+e=$t/ignored
+git init -q --bare "$e/origin.git"; git init -q "$e/main"
+git -C "$e/main" remote add origin "$e/origin.git"
+commit "$e/main" .gitignore local.cfg
+git -C "$e/main" push -qu origin main
+git -C "$e/main" worktree add -qb feat-ign "$e/wt"
+commit "$e/wt" g.txt work
+printf 'mine\n' >"$e/wt/local.cfg"
+printf 'theirs\n' >"$e/main/local.cfg"; git -C "$e/main" add -f local.cfg; git -C "$e/main" commit -qm cfg; git -C "$e/main" push -q
+e_feat=$(git -C "$e/wt" rev-parse HEAD)
+rc=0; "$sh" prepare "$e/wt" main true >/dev/null 2>&1 || rc=$?
+check "$rc" 3 "ignored file: prepare exit"
+check "$(cat "$e/wt/local.cfg")" mine "ignored file kept"
+check "$(git -C "$e/wt" rev-parse HEAD)" "$e_feat" "ignored file: HEAD kept"
+
+# (f) The gate must not commit, and a failing step in the middle of it counts.
+rm "$e/wt/local.cfg"
+rc=0; out=$("$sh" prepare "$e/wt" main 'echo x >z.txt; git add z.txt; git commit -qm sneaky' 2>/dev/null) || rc=$?
+check "$rc:$out" "4:" "gate that commits"
+rc=0; out=$("$sh" prepare "$e/wt" main 'false; true' 2>/dev/null) || rc=$?
+check "$rc:$out" "4:" "gate with a failing middle step"
+
 [ "$fail" = 0 ] && echo "close-session-integrate: ok"
 exit "$fail"
