@@ -277,5 +277,26 @@ set +e; out=$("$clean" "$noref" --default main 2>&1); rc=$?; set -e
 check [ "$rc" = 0 ]
 check grep -qF "ready-to-remove: $noref_wt " <<<"$out"
 
-[ $fail -eq 0 ] && echo "OK cleanup-worktree: classes, ignores, merges, default resolution, recipe"
+# 10. A worktree listing whose lines arrive slowly must not abort the script: the first pipeline that
+#     resolves the main worktree must read every line before closing the pipe, or the writer dies on
+#     SIGPIPE and `set -o pipefail` turns that into exit 141 before anything is classified.
+slowbin=$t/slowbin
+mkdir -p "$slowbin"
+real_git=$(command -v git)
+cat >"$slowbin/git" <<EOF
+#!/usr/bin/env bash
+set -o pipefail
+if [ "\${1-}" = "-C" ] && [ "\${3-}" = "worktree" ] && [ "\${4-}" = "list" ] && [ "\${5-}" = "--porcelain" ]; then
+  "$real_git" "\$@" | while IFS= read -r line; do printf '%s\n' "\$line"; sleep 0.02; done
+  exit \$?
+fi
+exec "$real_git" "\$@"
+EOF
+chmod +x "$slowbin/git"
+set +e; out=$(PATH="$slowbin:$PATH" "$clean" "$t/main" 2>&1); rc=$?; set -e
+check [ "$rc" = 0 ]
+check grep -qF "dirty: $dirty (branch: feat/dirty)" <<<"$out"
+check grep -qF "dirty: $wt_ignored (branch: feat/ignored) ignored: local.cfg notes/.env" <<<"$out"
+
+[ $fail -eq 0 ] && echo "OK cleanup-worktree: classes, ignores, merges, default resolution, recipe, slow listing"
 exit $fail

@@ -27,7 +27,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-main=$(git -C "$repo" worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')
+# Read every line: closing the pipe after the first one makes git die on SIGPIPE and `pipefail` aborts.
+main=$(git -C "$repo" worktree list --porcelain | awk '/^worktree / && !seen {print substr($0,10); seen=1}')
 [ -n "$main" ] || { echo "could not resolve main worktree for $repo" >&2; exit 1; }
 # gentle-ai keeps its RDD review worktrees (candidate-views) here; they are not sessions to clean up.
 common=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)
