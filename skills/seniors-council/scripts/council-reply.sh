@@ -2,7 +2,8 @@
 # seniors-council round 2: one senior of the active seniors pool answers objections to its own round-1 answer.
 # Pool lookup: --pool <file>, else ${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/seniors-pool.tsv,
 # else ../ask-seniors/references/pool.example.tsv (with a /setup-skills hint on stderr).
-# Usage: council-reply.sh [--pool <pool.tsv>] [--depth standard|deep] [--with-repo[=<dir>]] <senior> <reply-packet>
+# Usage: council-reply.sh [--pool <pool.tsv>] [--depth standard|deep] [--with-repo[=<dir>]] [--model <id>] <senior> <reply-packet>
+# --model: the id in that senior's round-1 header, so the rebuttal cannot come from another model of its fallback list.
 # Stateless: the packet carries the round-1 packet, the senior's answer and the objections. Runner: consult.sh.
 set -euo pipefail
 unset CONSULT_REPO
@@ -10,7 +11,7 @@ dir=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 cfg_dir=${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}
 
 usage() {
-  echo "usage: council-reply.sh [--pool <pool.tsv>] [--depth standard|deep] [--with-repo[=<dir>]] <senior> <reply-packet>" >&2
+  echo "usage: council-reply.sh [--pool <pool.tsv>] [--depth standard|deep] [--with-repo[=<dir>]] [--model <id>] <senior> <reply-packet>" >&2
   exit 2
 }
 
@@ -24,6 +25,7 @@ pool=
 depth=${CONSULT_DEPTH:-}
 with_repo=0
 repo_dir=
+model=
 positional=()
 
 while [ $# -gt 0 ]; do
@@ -36,6 +38,9 @@ while [ $# -gt 0 ]; do
       depth=$2; shift 2 ;;
     --depth=*)
       depth=${1#--depth=}; shift ;;
+    --model)
+      [ $# -ge 2 ] || usage
+      model=$2; shift 2 ;;
     --with-repo)
       with_repo=1; shift ;;
     --with-repo=*)
@@ -71,7 +76,7 @@ fi
 
 [[ -f $pool && -s $pool ]] || { echo "seniors-council: empty or missing pool: $pool" >&2; exit 2; }
 one=$(mktemp); trap 'rm -f "$one"' EXIT
-awk -F'\t' -v n="$senior" '$1 !~ /^#/ && $1 == n' "$pool" >"$one"
+awk -F'\t' -v OFS='\t' -v n="$senior" -v m="$model" '$1 !~ /^#/ && $1 == n { if (m != "") $3 = m; print }' "$pool" >"$one"
 [ -s "$one" ] || { echo "seniors-council: no senior named $senior in $pool" >&2; exit 2; }
 
 args=(--depth "$depth")

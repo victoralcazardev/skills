@@ -189,7 +189,7 @@ Or manage `${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/` dire
 | `quota-check.sh` *(optional, `+x`)* | `checkpoint` | Read-only quota probe printing JSON (`five_hour`, `seven_day`) or `unmeasured`. When absent, `checkpoint` safely defaults to `unmeasured`. |
 
 > [!CAUTION]
-> **Never put API keys or OAuth tokens in `~/.config/skills/`.** Each CLI (`codex`, `claude`, `agy`, `gentle-shell`) manages its own login directory; `consult.sh` mounts only that member's login dir inside an isolated `bwrap` jail (`$HOME`, `/tmp`, `/var/tmp`, and host D-Bus masked) and exits `2` if `bwrap` is unavailable.
+> **Never put API keys or OAuth tokens in `~/.config/skills/`.** Each CLI (`codex`, `claude`, `agy`, `gentle-shell`) manages its own login directory; `consult.sh` mounts only that member's login dir inside an isolated `bwrap` jail (`$HOME`, `/tmp`, `/var/tmp`, and the host D-Bus masked; a member whose login lives in the system keyring gets a proxy to that keyring only) and exits `2` if `bwrap` is unavailable.
 
 ---
 

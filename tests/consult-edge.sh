@@ -36,7 +36,10 @@ case $backend in
     printf 'ANSWER\n' >"$out"
     printf '{"usage":{"input_tokens":1}}\n'
     ;;
-  claude) printf '{"result":"ANSWER","usage":{}}\n' ;;
+  claude)
+    if [ "$model" = limit ]; then printf '{"is_error":true,"result":"usage limit reached","usage":{}}\n'
+    elif [ "$model" = login ]; then jq -nc --arg r "dir=${CLAUDE_CONFIG_DIR:-default}" '{result: $r, usage: {}}'
+    else printf '{"result":"ANSWER","usage":{}}\n'; fi ;;
   gentle-shell) printf 'ANSWER\n' ;;
 esac
 if [ "$model" = fail ]; then
@@ -81,6 +84,19 @@ check "an oversized prompt for gs is a clear skip" 1 $'=== x (ok) ===\nx skipped
 printf 'x\tgs\tok\tlow\tfocus' >"$t/pool"
 check "last pool line without newline counts" 0 $'=== x (ok) ===\nANSWER\n' "$t/pool" "$t/prompt" "$t/packet"
 
+printf 'x\tclaude\tlimit\tlow\tfocus\n' >"$t/pool"
+check "a claude error envelope with exit 0 is not an answer" 1 $'=== x (limit) ===\nx skipped: claude error: usage limit reached\n' "$t/pool" "$t/prompt" "$t/packet"
+printf 'x\tgs\tslow,ok\tlow\tfocus\n' >"$t/pool"
+check "fallbacks share the member's deadline" 1 $'=== x (slow,ok) ===\nx skipped: timeout after 1s\n' "$t/pool" "$t/prompt" "$t/packet"
+
+mkdir -p "$t/cfg" "$t/home/prefclaude"
+# shellcheck disable=SC2016  # a literal $HOME, as users write it
+printf 'CLAUDE_CONSULT_DIR="$HOME/prefclaude"\nIGNORED=$(touch %s/ran)\n' "$t" >"$t/cfg/preferences.env"
+printf 'x\tclaude\tlogin\tlow\tfocus\n' >"$t/pool"
+SKILLS_CONFIG_DIR=$t/cfg check "login dir from preferences.env" 0 "=== x (login) ==="$'\n'"dir=$t/home/prefclaude"$'\n' "$t/pool" "$t/prompt" "$t/packet"
+[ ! -e "$t/ran" ] || { echo 'FAIL preferences.env was executed'; fail=1; }
+
+printf 'x\tgs\tok\tlow\tfocus\n' >"$t/pool"
 printf '\n' >>"$t/pool"
 check "surplus argument rejected" 2 '' "$t/pool" "$t/prompt" "$t/packet" unexpected
 

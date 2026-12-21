@@ -45,7 +45,7 @@ Run only when the user invokes this skill. It implements **Evidence-First Counci
    - Fetch every concrete `MISSING_EVIDENCE` file/line or question seniors requested in Round 1.
    - Independently verify every `FATAL`, `ONE_CHANGE`, and `ANSWERS` claim against the real repo or primary sources.
    Build the conflict ledger, apply the object gate, and write one reply packet per objected/evidence-updated senior (`mktemp`) following `references/reply-packet.md`.
-4. **Round 2 — Stateless rebuttal.** Run `<skill dir>/scripts/council-reply.sh --depth deep <senior> <reply-packet>` for each selected senior, all in one turn (up to 5 minutes each).
+4. **Round 2 — Stateless rebuttal.** Run `<skill dir>/scripts/council-reply.sh --depth deep --model <id> <senior> <reply-packet>` (`<id>`: the model in that senior's `=== name (model) ===` round-1 header) for each selected senior, all in one turn (up to 5 minutes each).
 5. **Settle.** Apply the hold gate and family weighting. For every disputed `HOLD` with a concrete failure mode, ask the user with the interactive question tool (or direct structured question): the senior's point and failure mode, your verified evidence, pros/cons of each side, and your recommendation. Batch disputes into one interaction.
 6. **Report**, then continue the user's task with the settled plan.
 

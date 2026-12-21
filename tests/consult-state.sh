@@ -31,8 +31,8 @@ case $model in
   fail) printf 'STALE\n' >"$out"; exit 7 ;;
   empty) exit 0 ;;
   snapshot)
-    if [ -r sub/untracked ] && [ -r "sub/child dir/untracked file" ] && [ -r "sub/child dir/tracked" ] &&
-      [ ! -e .env ] && [ ! -e sub/.env ] && [ ! -e "sub/child dir/.env" ]; then
+    if [ -r "a&b/untracked" ] && [ -r "a&b/child dir/untracked file" ] && [ -r "a&b/child dir/tracked" ] &&
+      [ ! -e .env ] && [ ! -e "a&b/.env" ] && [ ! -e "a&b/child dir/.env" ]; then
       printf 'PRESENT\n' >"$out"
     else
       printf 'MISSING\n' >"$out"
@@ -70,14 +70,14 @@ for r in repo sub leaf; do
   git -C "$t/$r" add .
   git -C "$t/$r" commit -qm fixture
 done
-# Nested: repo/sub/"child dir" (a path with a space), an untracked file and an ignored .env at every level.
+# Nested: repo/"a&b"/"child dir" (a path with a space), an untracked file and an ignored .env at every level.
 git -C "$t/sub" -c protocol.file.allow=always submodule add -q "$t/leaf" "child dir" 2>/dev/null
 git -C "$t/sub" commit -qam nested
-git -C "$t/repo" -c protocol.file.allow=always submodule add -q "$t/sub" sub 2>/dev/null
+git -C "$t/repo" -c protocol.file.allow=always submodule add -q "$t/sub" "a&b" 2>/dev/null
 git -C "$t/repo" -c protocol.file.allow=always submodule update -q --init --recursive 2>/dev/null
-printf 'CANARY\n' >"$t/repo/sub/untracked"
-printf 'NESTED\n' >"$t/repo/sub/child dir/untracked file"
-printf 'SECRET\n' | tee "$t/repo/.env" "$t/repo/sub/.env" >"$t/repo/sub/child dir/.env"
+printf 'CANARY\n' >"$t/repo/a&b/untracked"
+printf 'NESTED\n' >"$t/repo/a&b/child dir/untracked file"
+printf 'SECRET\n' | tee "$t/repo/.env" "$t/repo/a&b/.env" >"$t/repo/a&b/child dir/.env"
 printf 'x\tcodex\tsnapshot\tlow\tfocus\n' >"$t/pool"
 CONSULT_REPO="$t/repo" "$run" "$t/pool" "$t/prompt" "$t/packet" >"$t/out" 2>"$t/err"
 if ! grep -qx PRESENT "$t/out"; then

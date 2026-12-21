@@ -9,10 +9,11 @@
 # The login dir (codex, claude; '~' allowed) overrides CODEX_CONSULT_HOME / CLAUDE_CONSULT_DIR for that member; for agy it is
 # an account home whose token file answers (~ = the main account). A list "a,b" is an account fallback: when every
 # model fails on a (out of quota, say), b answers instead.
-# Env: CONSULT_TIMEOUT (seconds per member, default 300),
+# Env: CONSULT_TIMEOUT (seconds per member, all its fallbacks together, default 300),
 #      CONSULT_DEPTH (standard | deep, default standard),
 #      CODEX_CONSULT_HOME (default ${CODEX_HOME:-~/.codex}),
 #      CLAUDE_CONSULT_DIR (default ${CLAUDE_CONFIG_DIR:-~/.claude}),
+#      both also read from ${SKILLS_CONFIG_DIR:-~/.config/skills}/preferences.env when unset,
 #      GS_CONSULT_HOME (default ~/.gentle-shell),
 #      AGY_TOKEN_FILE (default ~/.gemini/antigravity-cli/antigravity-oauth-token),
 #      CONSULT_REPO (repo mode, git repos only: members read a snapshot of its tracked and untracked files,
@@ -80,6 +81,15 @@ timeout=${CONSULT_TIMEOUT:-300}
 kill_after=10 # SIGKILL a member still alive this long after the timeout's TERM
 # Optional CODEX_CONSULT_HOME / CLAUDE_CONSULT_DIR let users point panels at isolated login dirs
 # (skipping ~/.codex/AGENTS.md and keeping OAuth refresh-token rotation separate from interactive sessions).
+pref() { # <key>: a path from preferences.env, read as data (never sourced); a leading ~ or $HOME is expanded
+  local f=${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/preferences.env v
+  [ -f "$f" ] || return 0
+  v=$(sed -n "/^$1=/{s///p;q;}" "$f" | tr -d "\"'\r")
+  v=${v/#\~/$HOME}; v=${v/#\$HOME/$HOME}
+  printf '%s' "$v"
+}
+CODEX_CONSULT_HOME=${CODEX_CONSULT_HOME:-$(pref CODEX_CONSULT_HOME)}
+CLAUDE_CONSULT_DIR=${CLAUDE_CONSULT_DIR:-$(pref CLAUDE_CONSULT_DIR)}
 codex_home=${CODEX_CONSULT_HOME:-${CODEX_HOME:-$HOME/.codex}}
 claude_dir=${CLAUDE_CONSULT_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}
 gs_home=${GS_CONSULT_HOME:-$HOME/.gentle-shell}
@@ -118,8 +128,11 @@ if [[ -n $repo ]]; then
   mkdir "$work/snap"
   # shellcheck disable=SC2016  # $displaypath is expanded by git submodule foreach
   { git -C "$repo" ls-files -z --cached --recurse-submodules; git -C "$repo" ls-files -z --others --exclude-standard
-    git -C "$repo" submodule foreach --quiet --recursive \
-      'git ls-files -z --others --exclude-standard | sed -z "s|^|$displaypath/|"'; } |
+    git -C "$repo" submodule foreach --quiet --recursive 'printf "%s\0" "$displaypath"' |
+      while IFS= read -r -d '' sm; do
+        git -C "$repo/$sm" ls-files -z --others --exclude-standard |
+          while IFS= read -r -d '' f; do printf '%s/%s\0' "$sm" "$f"; done
+      done; } |
     tar -C "$repo" --null --no-recursion --ignore-failed-read -T - -cf - 2>/dev/null | tar -C "$work/snap" -xf -
 fi
 
@@ -213,7 +226,8 @@ ask() { # <dir> <backend> <model> <effort> <login dir or "">: answer on stdout, 
       --setting-sources "" --strict-mcp-config --no-session-persistence --system-prompt "$sys" \
       --output-format json <"$d/prompt.md" >"$d/out.json" || return $?
     jq -c '{usage: .usage | {input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens}, cost_usd: .total_cost_usd}' "$d/out.json" >&2 || true
-    jq -r '.result // empty' "$d/out.json"
+    jq -er 'select(.is_error != true) | .result | strings' "$d/out.json" ||
+      { echo "claude error: $(jq -r '.result // .subtype // "no result"' "$d/out.json" 2>/dev/null)" >&2; return 1; }
     ;;
   gs)
     # Gentle Shell holds the provider keys itself, so no script reads a credential file. Everything optional is off:
@@ -324,10 +338,12 @@ for m in "${names[@]}"; do
   ( IFS=, read -ra models <<<"$model"
     IFS=, read -ra homes <<<"$home"; [ ${#homes[@]} -gt 0 ] || homes=("")
     : >"$d/err"
+    end=$((SECONDS + timeout)) # one deadline per member, shared by every model and account it tries
     for hh in "${homes[@]}"; do
     hh=${hh/#\~/$HOME}
     for mm in "${models[@]}"; do
-      rc=0
+      rc=0; timeout=$((end - SECONDS))
+      [ "$timeout" -gt 0 ] || { rc=124; break 2; }
       [[ $mm != *'*'* ]] || mm=$(newest "$backend" "$mm" "$hh" 2>"$d/err.try") || rc=$?
       [ "$rc" != 0 ] || { ask "$d" "$backend" "$mm" "$effort" "$hh" >"$d/answer" 2>"$d/err.try" </dev/null || rc=$?; }
       if [ "$rc" = 0 ] && grep -q '[^[:space:]]' "$d/answer"; then
@@ -343,9 +359,9 @@ wait
 i=0 answered=0
 for m in "${names[@]}"; do
   IFS=$'\x1f' read -r name backend model effort focus home <<<"$m"
-  d=$work/$i; i=$((i + 1)); rc=$(cat "$d/rc")
+  d=$work/$i; i=$((i + 1)); rc=$(cat "$d/rc" 2>/dev/null || echo 1)
   echo "=== $name ($(cat "$d/model" 2>/dev/null || echo "$model")) ==="
-  if [ "$rc" = 124 ]; then
+  if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then # 137: timeout had to use KILL
     echo "$name skipped: timeout after ${timeout}s"
   elif [ "$rc" != 0 ]; then
     reason=$(grep . "$d/err" | tail -1 | cut -c1-500) || true

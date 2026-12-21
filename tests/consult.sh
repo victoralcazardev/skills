@@ -250,7 +250,7 @@ check "ask-juniors: --pool beats SKILLS_CONFIG_DIR" '[ $rc = 0 ] && grep -q "^==
 
 # seniors-council round 2: one senior, from active seniors pool, with the council's reply prompt.
 rc=0; "$cou" >/dev/null 2>"$t/c1" || rc=$?
-check "seniors-council: no args is exit 2" '[ $rc = 2 ] && grep -q "^usage: council-reply.sh \[--pool <pool.tsv>\] \[--depth standard|deep\] \[--with-repo\[=<dir>\]\] <senior> <reply-packet>" "$t/c1"'
+check "seniors-council: no args is exit 2" '[ $rc = 2 ] && grep -q "^usage: council-reply.sh \[--pool <pool.tsv>\] \[--depth standard|deep\] \[--with-repo\[=<dir>\]\] \[--model <id>\] <senior> <reply-packet>" "$t/c1"'
 rc=0; "$cou" nobody "$t/packet" >"$t/c2" 2>"$t/c3" || rc=$?
 check "seniors-council: unknown senior is exit 2, nobody asked" '[ $rc = 2 ] && [ ! -s "$t/c2" ] && grep -q "^seniors-council: no senior named nobody in " "$t/c3"'
 rc=0; "$cou" anthropic "$t/packet" >"$t/c4" 2>/dev/null || rc=$?
@@ -259,6 +259,8 @@ rc=0; SKILLS_CONFIG_DIR="$t/cfg-dir" "$cou" cfg-sen "$t/packet" >"$t/c5" 2>/dev/
 check "seniors-council: honors SKILLS_CONFIG_DIR/seniors-pool.tsv" '[ $rc = 0 ] && [ "$(grep "^=== " "$t/c5" | cut -d" " -f2)" = cfg-sen ] && grep -q "YOUR FOCUS: cfg-focus" "$t/c5"'
 rc=0; SKILLS_CONFIG_DIR="$t/cfg-dir" "$cou" --pool "$t/flag-pool.tsv" flag-m "$t/packet" >"$t/c6" 2>/dev/null || rc=$?
 check "seniors-council: --pool beats SKILLS_CONFIG_DIR" '[ $rc = 0 ] && [ "$(grep "^=== " "$t/c6" | cut -d" " -f2)" = flag-m ] && grep -q "YOUR FOCUS: flag-focus" "$t/c6"'
+rc=0; "$cou" --pool "$t/flag-pool.tsv" --model pinned/m flag-m "$t/packet" >"$t/c7" 2>/dev/null || rc=$?
+check "seniors-council: --model replaces the pool's fallback list" '[ $rc = 0 ] && [ "$(grep "^=== " "$t/c7")" = "=== flag-m (pinned/m) ===" ]'
 check "seniors-council: uses the reply prompt and fallback example pool" 'grep -q "references/reply-prompt.md" "$cou" && grep -q "ask-seniors/references/pool.example.tsv" "$cou"'
 for s in ask-seniors ask-juniors; do
   check "$s: wrapper falls back to pool.example.tsv" 'grep -q "references/pool.example.tsv" "$repo/skills/$s/scripts/$s.sh"'
@@ -296,6 +298,9 @@ rc=0; "$jun" --pool "$t/solo.tsv" --diff HEAD "$t/packet" "$t/repo" >"$t/df1" 2>
 check "ask-juniors --diff HEAD enriches packet with diff" '[ $rc = 0 ] && grep -q "^gs prov/solo low tools=read,grep,find,ls diff=1 depth=0 |" "$t/df1"'
 rc=0; "$jun" --pool "$t/solo.tsv" --diff nonexistent-ref "$t/packet" "$t/repo" >"$t/df2" 2>"$t/df2e" || rc=$?
 check "ask-juniors --diff invalid ref exits 2" '[ $rc = 2 ] && [ ! -s "$t/df2" ] && grep -q "invalid --diff base" "$t/df2e"'
+git -C "$t/repo" branch marker 2>/dev/null || true # a branch named like a file: still a diff, not a path filter
+rc=0; "$jun" --pool "$t/solo.tsv" --diff marker "$t/packet" "$t/repo" >"$t/df3" 2>"$t/df3e" || rc=$?
+check "ask-juniors --diff with a branch named like a file" '[ $rc = 0 ] && grep -q "diff=1" "$t/df3" && ! grep -q "ambiguous" "$t/df3e"'
 
 # Partial-install guard: seniors-council / ask-juniors without sibling ask-seniors exit 2 with install hint.
 mkdir -p "$t/partial/seniors-council/scripts" "$t/partial/ask-juniors/scripts"

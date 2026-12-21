@@ -71,15 +71,15 @@ tmp_pkt=
 trap 'rm -f "${tmp_pkt:-}"' EXIT
 if [ -n "$diff_base" ]; then
   [[ -f $packet && -s $packet ]] || { echo "ask-juniors: empty or missing packet: $packet" >&2; exit 2; }
-  git -C "$root" rev-parse --verify "${diff_base}^{commit}" >/dev/null 2>&1 ||
+  base_sha=$(git -C "$root" rev-parse --verify "${diff_base}^{commit}" 2>/dev/null) ||
     { echo "ask-juniors: invalid --diff base '$diff_base' in $root" >&2; exit 2; }
   tmp_pkt=$(mktemp)
   diff_max=60000
-  diff_body=$(git -C "$root" diff "$diff_base" 2>/dev/null || true)
+  diff_body=$(git -C "$root" diff "$base_sha" --) || { echo "ask-juniors: git diff against '$diff_base' failed" >&2; exit 2; }
   {
     cat "$packet"
     printf '\n\nDIFF STAT (against %s):\n' "$diff_base"
-    git -C "$root" diff --stat "$diff_base" 2>/dev/null || true
+    git -C "$root" diff --stat "$base_sha" --
     printf '\nDIFF (against %s):\n' "$diff_base"
     if [ "${#diff_body}" -gt "$diff_max" ]; then
       printf '%s\n\n[diff truncated at %d bytes; read full files in the repo snapshot]\n' "${diff_body:0:$diff_max}" "$diff_max"
