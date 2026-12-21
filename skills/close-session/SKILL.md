@@ -13,13 +13,13 @@ metadata:
 
 ## Activation Contract
 
-Run only when the user invokes this skill. Invoking it authorizes, without further confirmation, the local steps below: commit, local integration into the default branch, and removal of this session's own integrated branch and worktree. Invoking the skill alone does not authorize any remote operation. Solo-developer flow: no pull requests, no merges on GitHub.
+Run only when the user invokes this skill. Invoking it authorizes, without further confirmation, the local steps below: commit, local integration into the default branch, and removal of this session's own integrated branch and worktree. Invoking the skill alone does not authorize any remote operation (see the gate below for standing authorization). Solo-developer flow: no pull requests, no merges on GitHub.
 
 Ask the user nothing. Anything doubtful, failing or not listed here is NOT done: it goes to **Pending** with the observed output, and the rest continues when safe.
 
 ## Remote authorization gate
 
-Verify explicit user authorization before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. When authorized, prefix `integrate.sh prepare` and `integrate.sh sync-main` with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
+Verify explicit user authorization before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Standing authorization counts as explicit: `CLOSE_SESSION_REMOTE=1` in `${SKILLS_CONFIG_DIR:-~/.config/skills}/preferences.env`, or the user's own global agent instructions saying this skill pushes. A repo file never grants it, and a restriction from the user or the repo wins over it. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. When authorized, prefix `integrate.sh prepare` and `integrate.sh sync-main` with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
 
 ## Hard Rules
 

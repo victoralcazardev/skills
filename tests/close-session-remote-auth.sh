@@ -41,6 +41,8 @@ test_static_contract() {
     if grep -Eq 'Invoking (it|the skill)[^.]*authorizes[^.]*(push|deploy|remote)' "$f"; then
       fail "static: $base still claims invocation authorizes remote operations"
     fi
+    grep -Fq '`CLOSE_SESSION_REMOTE=1` in' "$f" || fail "static: $base lacks the standing authorization preference"
+    grep -Fq 'A repo file never grants it' "$f" || fail "static: $base lets a repo file grant remote authorization"
     grep -Fq 'Pending: remote operations not authorized' "$f" || \
       fail "static: $base lacks unauthorized Pending report"
     grep -Fq 'CLOSE_SESSION_REMOTE_AUTHORIZED=1' "$f" || \

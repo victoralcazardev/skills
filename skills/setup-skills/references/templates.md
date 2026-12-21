@@ -19,6 +19,7 @@ Shell-sourceable `KEY=value` file for user defaults.
 | `CLAUDE_CONSULT_DIR` | Path (optional) | Isolated Claude login dir for panel calls |
 | `GS_CONSULT_HOME` | Path (optional) | Override `~/.gentle-shell` for `gs` backend |
 | `AGY_TOKEN_FILE` | Path (optional) | Standalone OAuth token file path for `agy` backend (reference path only, never inline tokens) |
+| `CLOSE_SESSION_REMOTE` | `1` (optional, default unset) | Standing authorization for `close-session` to fetch, push and run the declared `Deploy:` command; set only when the user asks for it |
 | `CONSULT_TIMEOUT` | Positive integer seconds (optional) | Per-member timeout override (default `300` seniors, `600` juniors) |
 
 ### Starter template

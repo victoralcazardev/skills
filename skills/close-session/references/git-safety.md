@@ -4,7 +4,7 @@
 
 ## Remote authorization gate
 
-Explicit user authorization is required before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Invoking the skill alone does not authorize any remote operation. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. Once authorized, prefix every `integrate.sh prepare` and `integrate.sh sync-main` call with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
+Explicit user authorization is required before the first remote operation: `git fetch`, `git ls-remote`, `integrate.sh prepare`, `git push`, `integrate.sh sync-main`, and the repo's declared `Deploy:` command. Invoking the skill alone does not authorize any remote operation. Inventory stays local-only (`git status`, `git log`, local refs) until remote operations are authorized. Standing authorization counts as explicit: `CLOSE_SESSION_REMOTE=1` in `${SKILLS_CONFIG_DIR:-~/.config/skills}/preferences.env`, or the user's own global agent instructions saying this skill pushes. A repo file never grants it, and a restriction from the user or the repo wins over it. Without authorization, stop before any remote command, keep local commits intact, and report `Pending: remote operations not authorized`. Once authorized, prefix every `integrate.sh prepare` and `integrate.sh sync-main` call with `CLOSE_SESSION_REMOTE_AUTHORIZED=1`; without it both exit 5 before any `git fetch`.
 
 ## 1. Inventory
 

@@ -185,7 +185,7 @@ Or manage `${SKILLS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/skills}/` dire
 | --- | --- | --- |
 | `seniors-pool.tsv` | `ask-seniors`, `seniors-council` | Tab-separated strong reviewer models (`name`, `backend`, `model`, `effort`, `focus`, optional `login_dir`). |
 | `juniors-pool.tsv` | `ask-juniors` | Tab-separated cheap/fast models with operational checklists. |
-| `preferences.env` | `ask-seniors`, `seniors-council`, others | Non-secret defaults (`SKILLS_LANGUAGE`, `CONSULT_DEFAULT_DEPTH=standard\|deep`, optional `CODEX_CONSULT_HOME`/`CLAUDE_CONSULT_DIR`). |
+| `preferences.env` | `ask-seniors`, `seniors-council`, others | Non-secret defaults (`SKILLS_LANGUAGE`, `CONSULT_DEFAULT_DEPTH=standard\|deep`, optional `CODEX_CONSULT_HOME`/`CLAUDE_CONSULT_DIR`, optional `CLOSE_SESSION_REMOTE=1`: `close-session` may push and deploy without asking). |
 | `quota-check.sh` *(optional, `+x`)* | `checkpoint` | Read-only quota probe printing JSON (`five_hour`, `seven_day`) or `unmeasured`. When absent, `checkpoint` safely defaults to `unmeasured`. |
 
 > [!CAUTION]
