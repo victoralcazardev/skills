@@ -52,6 +52,7 @@ Run only when the user invokes this skill. It implements **Evidence-First Counci
 ## Output Contract
 
 ```markdown
+**In short:** <2-3 lines in the user's language, no jargon: what the panel changed, why, and what happens next>
 **My verdict (before reading):** <one line>
 **Round 1:** <one line per member of the active seniors pool: compact output, or "skipped: <reason>">
 **Phase 1.5 evidence fetched:** <raw path:line or sources fetched for Round 1 requests/checks, or "none">

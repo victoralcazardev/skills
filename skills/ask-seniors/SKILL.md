@@ -40,6 +40,7 @@ Run only when the user invokes this skill. The seniors are strong models from di
 ## Output Contract
 
 ```markdown
+**In short:** <2-3 lines in the user's language, no jargon: what the panel changed, why, and what happens next>
 **My verdict (before reading):** <one line>
 **<member>:** <compact output verbatim, or "skipped: <reason>">, one line per member of the active pool
 **Accepted:** <change (who / family): why>
