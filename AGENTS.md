@@ -7,7 +7,7 @@ Public repository of portable agent skills. `README.md` explains the skills, `SC
   for known leaks, but not commit messages.
 - **Edits are live at once.** The user's harnesses link to `skills/<name>/` in this checkout, so every
   session reads a half-finished edit. Do larger changes in a worktree.
-- **Gate:** `bash tests/run-all.sh`, fully offline. CI also runs `shellcheck` over `tests/`, `scripts/` and
+- **Gate:** `bash tests/run-all.sh`, fully offline. CI also runs `shellcheck -S warning` over `scripts/` and
   `skills/*/scripts/`. Suites that need `bwrap` skip themselves without it, so read the output before
   calling it green.
 - **A behaviour change in a script needs its test** in `tests/`. Tests replace the model CLIs with fakes and
