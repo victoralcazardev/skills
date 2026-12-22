@@ -78,6 +78,25 @@ rm "$r/wt/new.txt"; run --gate true "$r/wt"; check "$rc:$(gone)" 0:yes "precious
 fixture after; run --gate true --deploy "git -C '$r/wt' commit -q --allow-empty -m late" "$r/wt"
 check "$rc:$(gone)" 1:no "late commit: kept"; has "$out" "new commits after the push" "late commit: says why"
 
+# A failed gate after merging origin: the rerun with the same reviewed SHA goes on; a real change on top does not.
+fixture rerun; commit "$r/other" o.txt o; git -C "$r/other" push -q origin main; sha=$(git -C "$r/wt" rev-parse HEAD)
+run --sha "$sha" --gate false "$r/wt"; check "$rc" 4 "rerun: gate fails"
+commit "$r/wt" new.txt new; run --sha "$sha" --gate true "$r/wt"; check "$rc" 2 "rerun: unreviewed commit refused"
+git -C "$r/wt" reset -q --hard HEAD^; run --sha "$sha" --gate true "$r/wt"; check "$rc:$(gone)" 0:yes "rerun: finishes"
+
+# Work in main, a gate failure and a rerun: main itself never gets a merge of ours, nor publishes a commit that lands
+# there meanwhile.
+fixture mainrerun; commit "$r/main" mine.txt mine; commit "$r/other" o.txt o; git -C "$r/other" push -q origin main
+run --gate false "$r/main"; check "$rc:$(git -C "$r/main" log -1 --format=%s)" 4:mine "main rerun: main untouched"
+run --gate "echo t >'$r/main/t.txt'; git -C '$r/main' add t.txt; git -C '$r/main' commit -qm theirs" "$r/main"
+check "$(git -C "$r/origin.git" ls-tree --name-only main | tr '\n' ' ')" ".gitignore f.txt mine.txt o.txt " "main rerun: their new commit stays out"
+
+# Two sessions closing the same repo at once: both end integrated.
+fixture both; git -C "$r/main" worktree add -qb feat2 "$r/wt2"; commit "$r/wt2" h.txt feat2
+"$finish" --gate 'sleep 0.3' "$r/wt2" >"$r/out2" 2>&1 & other=$!
+run --gate 'sleep 0.3' "$r/wt"; wait "$other" || { echo "FAIL both: second session"; cat "$r/out2"; fail=1; }
+check "$rc:$(gone):$(git -C "$r/origin.git" ls-tree --name-only main | tr '\n' ' ')" "0:yes:.gitignore f.txt g.txt h.txt " "both: integrated"
+
 # 7. Conflict: nothing pushed, no merge left behind.
 fixture conflict; commit "$r/wt" f.txt ours; commit "$r/other" f.txt theirs; git -C "$r/other" push -q origin main; before=$(origin_sha)
 run --gate true "$r/wt"; check "$rc:$(origin_sha):$(git -C "$r/wt" status --porcelain)" "3:$before:" "conflict"
@@ -120,6 +139,14 @@ for path in "$PATH" "$bin"; do # with gitleaks when installed, and with the fall
   case $err in *"$key"*) echo "FAIL commit: printed the secret"; fail=1 ;; esac
 done
 check "$(git status --porcelain)" "$(printf 'A  theirs.txt\n?? leak.txt')" "commit: index untouched after a refusal"
+
+# From a subdirectory the scan sees the same file, and a commit that lands during the scan is not reverted.
+mkdir -p d; printf 'token %s\n' "$key" >d/leak.txt; rc=0
+"$commit_sh" "$r/main/d" 'feat: leak' leak.txt >/dev/null 2>&1 || rc=$?; check "$rc:$(git rev-parse HEAD)" "3:$head" "commit: secret in a subdirectory"
+git worktree add -q --detach "$r/race"; cd "$r/race"; mkdir "$r/slow"; echo 1 >b.txt; git add b.txt; git commit -qm b
+printf '#!/bin/sh\n[ -e "%s/once" ] || { : >"%s/once"; echo 2 >b.txt; GIT_INDEX_FILE="%s" git commit -qam theirs; }\n' "$r" "$r" "$(git rev-parse --git-path index)" >"$r/slow/gitleaks"
+chmod +x "$r/slow/gitleaks"; echo m >m.txt; PATH=$r/slow:$PATH "$commit_sh" "$r/race" 'feat: m' m.txt >/dev/null
+check "$(git log --format=%s -2 | tr '\n' ' '):$(git show HEAD:b.txt)" "feat: m theirs :2" "commit: race"
 
 [ "$fail" = 0 ] && echo "close-session-finish: ok"
 exit "$fail"

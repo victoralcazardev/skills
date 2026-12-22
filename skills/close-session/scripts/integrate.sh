@@ -56,7 +56,7 @@ case $cmd in
     if f=$(collision "$wt" "$tree"); then
       echo "conflict: origin/$default adds $f, which $wt has as an ignored file" >&2; exit 3
     fi
-    if ! git -C "$wt" merge -q --no-edit "origin/$default" >&2; then
+    if ! git -C "$wt" merge -q --ff --no-autostash --no-edit "origin/$default" >&2; then
       git -C "$wt" merge --abort >&2 2>&1 || true
       echo "conflict: merge of origin/$default aborted in $wt" >&2
       exit 3
@@ -81,7 +81,7 @@ case $cmd in
       echo "untouched: $main ($what origin/$default: $(git -C "$main" rev-list --count "origin/$default..HEAD") local commits not pushed)"; exit 1
     fi
     ! f=$(collision "$main" "origin/$default") || { echo "untouched: $main (fast-forward refused: it has an untracked $f)"; exit 1; }
-    git -C "$main" merge -q --ff-only --no-overwrite-ignore "origin/$default" >&2 ||
+    git -C "$main" merge -q --ff-only --no-autostash --no-overwrite-ignore "origin/$default" >&2 ||
       { echo "untouched: $main (fast-forward refused: work in progress there touches the same files)"; exit 1; }
     echo "synced: $main at $(git -C "$main" rev-parse HEAD)"
     ;;

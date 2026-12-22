@@ -4,9 +4,10 @@
 #
 #   finish.sh [--sha <reviewed commit>] [--gate '<cmd>'] [--deploy '<cmd>'] [--default <branch>] <path>
 #
-# <path> is the session's worktree, or the main checkout when the work was committed there. An executable
-# pre-push hook runs once, with the push: pass --gate only for a repo without one, or to install what the hook
-# needs in a fresh checkout. --sha defaults to HEAD; in the main checkout, commits made after it stay out.
+# <path> is the session's worktree, or the main checkout when the work was committed there; the main checkout is
+# never tested in place but in a fresh checkout of --sha, so what others do in it stays out. An executable pre-push
+# hook runs once, with the push: pass --gate only for a repo without one, or to install what the hook needs in a
+# fresh checkout. --sha defaults to HEAD.
 # Every step prints one line on stdout; gate, hook and deploy output goes to stderr. Safe to run again.
 # Exit 0 all done. 1 pushed, but a printed step is left. 2 usage, uncommitted work, or HEAD is not --sha.
 # 3 conflict with origin. 4 the gate, the hook or the remote refused it. 5 remote operations not authorized.
@@ -54,17 +55,24 @@ trap release EXIT
 branch=$(git -C "$path" branch --show-current)
 head=$(git -C "$path" rev-parse HEAD)
 sha=$(git -C "$path" rev-parse --verify -q "${sha:-HEAD}^{commit}") || stop 2 "--sha is not a commit"
-dirty=$(git -C "$path" status --porcelain)
+# An earlier run that stopped after merging origin left that merge on top of the reviewed commit. It holds nothing
+# to review when git produces the same merge on its own.
+only_origin_merges() {
+  local m
+  [ -z "$(git -C "$path" rev-list --no-merges "$sha..$head" --not "origin/$default")" ] || return 1
+  for m in $(git -C "$path" rev-list "$sha..$head" --not "origin/$default"); do
+    [ "$(git -C "$path" merge-tree --write-tree "$m^1" "$m^2" 2>/dev/null)" = "$(git -C "$path" rev-parse "$m^{tree}")" ] || return 1
+  done
+}
 wt=$path
 if [ "$path" = "$main" ] && [ "$branch" = "$default" ]; then
-  if [ -n "$dirty" ] || [ "$head" != "$sha" ]; then # another session's work: test and push without it
-    snap=$(mktemp -d)/snap
-    git -C "$main" worktree add -q --detach "$snap" "$sha" >&2
-    wt=$snap
-  fi
+  # Other sessions work and commit in here at any moment: test and push the reviewed commit from a checkout of our own.
+  snap=$(mktemp -d)/snap
+  git -C "$main" worktree add -q --detach "$snap" "$sha" >&2
+  wt=$snap
 else
-  [ -z "$dirty" ] || stop 2 "uncommitted work in $path"
-  [ "$head" = "$sha" ] || stop 2 "HEAD of $path is not the reviewed commit $sha"
+  [ -z "$(git -C "$path" status --porcelain)" ] || stop 2 "uncommitted work in $path"
+  [ "$head" = "$sha" ] || only_origin_merges || stop 2 "HEAD of $path is not the reviewed commit $sha"
 fi
 
 if [ -z "$gate" ] && [ ! -x "$(git -C "$wt" rev-parse --path-format=absolute --git-path hooks/pre-push)" ]; then
