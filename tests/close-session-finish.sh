@@ -31,7 +31,9 @@ gone() { [ ! -e "$r/wt" ] && ! git -C "$r/main" show-ref -q refs/heads/feat && e
 
 # 1. Busy main (unrelated work): everything is integrated, updated, deployed-waiting and removed.
 fixture busy; printf 'wip\n' >"$r/main/wip.txt"; printf 'edit\n' >>"$r/main/f.txt"
-mkdir "$r/wt/__pycache__"; printf 'k\n' | tee "$r/wt/.env" >"$r/main/.env"; ln -s "$r" "$r/wt/link"
+c=$r/wt/.complexipy_cache; mkdir -p "$r/wt/__pycache__" "$c/v" "$r/wt/scratch/deep"; printf '*\n' >"$c/.gitignore"; printf 'k\n' >"$c/v/x"
+printf 'scratch\n' >>"$(git -C "$r/wt" rev-parse --path-format=absolute --git-path info/exclude)"
+printf 'k\n' | tee "$r/wt/.env" >"$r/main/.env"; ln -s "$r" "$r/wt/link"
 sha=$(git -C "$r/wt" rev-parse HEAD)
 run --gate 'test -f g.txt' --deploy 'touch deployed' "$r/wt"
 check "$rc" 1 "busy: exit"; check "$(origin_sha)" "$sha" "busy: pushed"
