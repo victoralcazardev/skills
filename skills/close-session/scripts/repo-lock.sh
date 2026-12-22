@@ -78,16 +78,14 @@ is_stale() {
     [ "$age" -ge "$meta_grace" ] && return 0
     return 1
   fi
-  now=$(date +%s)
-  if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
-    return 0
-  fi
-  local start
-  start=$(awk -F= '$1=="start"{print $2}' "$meta" 2>/dev/null || true)
-  if [[ $pid =~ ^[0-9]+$ ]] && [ -n "$start" ]; then
-    [ "$(pid_start "$pid")" != "$start" ]
+  if [[ $pid =~ ^[0-9]+$ ]]; then
+    kill -0 "$pid" 2>/dev/null || return 0
+    local start
+    start=$(awk -F= '$1=="start"{print $2}' "$meta" 2>/dev/null || true)
+    [ -n "$start" ] && [ "$(pid_start "$pid")" != "$start" ]
     return
   fi
+  now=$(date +%s)
   if [[ $ts =~ ^[0-9]+$ ]] && [ $((now - ts)) -ge "$stale_after" ]; then
     return 0
   fi

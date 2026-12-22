@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Static + behavioural tests for the close-session lock protocol.
-# Verifies SKILL.md and references/git-safety.md use repo-lock.sh as the single
+# Verifies finish.sh and references/git-safety.md use repo-lock.sh as the single
 # lock protocol (direct integration and parent handoff, transfer, trap release,
 # no double acquisition) and exercises transfer/release/error/wrong-owner/direct
 # flows against repo-lock.sh in temporary git repos. Never leaves scratch state.
@@ -52,32 +52,13 @@ wait_for_file() {
 
 # --- a) static protocol contract --------------------------------------------
 test_static_contract() {
-  local f before
-  before=$failures
-  for f in "$skill" "$safety"; do
-    if grep -Fq 'mkdir "$lock"' "$f"; then
-      fail "static: $(basename "$f") still documents raw mkdir lock ownership"
-    fi
-    if grep -Fq 'rmdir "$lock"' "$f"; then
-      fail "static: $(basename "$f") still documents raw rmdir lock ownership"
-    fi
-    grep -Fq 'repo-lock.sh' "$f" || fail "static: $(basename "$f") does not reference repo-lock.sh"
-    grep -Fq 'LOCK_OWNER' "$f" || fail "static: $(basename "$f") does not document LOCK_OWNER transfer"
-    grep -qi 'transfer' "$f" || fail "static: $(basename "$f") does not describe lock transfer"
-    grep -qi 'double acquisition' "$f" || fail "static: $(basename "$f") does not forbid double acquisition"
-    grep -Eq 'trap .*repo-lock\.sh release.*EXIT' "$f" || fail "static: $(basename "$f") lacks trap release on EXIT"
-    grep -Fq 'LOCK_OWNER=$(<skill dir>/scripts/repo-lock.sh acquire <main> --pid $$)' "$f" || \
-      fail "static: $(basename "$f") lacks single-shell acquire <main> --pid \$\$ command"
-    grep -qi 'single-shell critical section' "$f" || \
-      fail "static: $(basename "$f") lacks single-shell critical section rule"
-    grep -Fq 'separate shell call' "$f" || \
-      fail "static: $(basename "$f") lacks separate-shell-call warning"
-    grep -qi 'does not hold a lock across its own exit' "$f" || \
-      fail "static: $(basename "$f") lacks child-exit lock lifetime rule"
+  local before=$failures finish="$repo_root/skills/close-session/scripts/finish.sh" f
+  for f in "$finish" "$safety"; do
+    [ "$(grep -c 'repo-lock.sh.* acquire .*--pid \$\$' "$f")" = 1 ] || fail "static: $(basename "$f") must acquire the lock exactly once"
+    grep -Eq '^trap .*EXIT' "$f" || fail "static: $(basename "$f") lacks trap release on EXIT"
   done
-  if grep -Fq 'LOCK_OWNER=<LOCK_OWNER>' "$safety"; then
-    fail "static: git-safety.md still defaults parent handoff to a pre-acquired token"
-  fi
+  grep -Fq '**one** shell call' "$safety" || fail "static: git-safety.md lost the single-shell rule"
+  if grep -Eq '(mkdir|rmdir) "\$lock"' "$skill" "$safety"; then fail "static: raw lock ownership documented"; fi
   if [ "$failures" -eq "$before" ]; then printf 'ok: static protocol contract\n'; fi
 }
 

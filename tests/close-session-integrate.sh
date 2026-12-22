@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # skills/close-session/scripts/integrate.sh: gate failure, conflict, a push rejected because another session
 # pushed first (<main> must not move before the push succeeds; the retry gates a new SHA), and sync-main
-# leaving a busy <main> alone.
+# never touching work in progress in <main>.
 set -euo pipefail
 export CLOSE_SESSION_REMOTE_AUTHORIZED=1
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -65,14 +65,6 @@ tested=$("$sh" prepare "$t/wt" main 'test -f h.txt' 2>/dev/null)
 [ "$tested" != "$feat" ] || { echo "FAIL retry: tested sha did not change after merging origin"; fail=1; }
 git -C "$t/wt" push -q origin "$tested:refs/heads/main"
 
-# A busy <main> is left alone.
-printf 'wip\n' >"$t/main/wip.txt"
-rc=0; out=$("$sh" sync-main "$t/main" main) || rc=$?
-check "$rc" 1 "sync-main dirty exit"
-case $out in "untouched: $t/main (busy/dirty"*) ;; *) echo "FAIL sync-main dirty stdout: $out"; fail=1 ;; esac
-check "$(git -C "$t/main" rev-parse HEAD)" "$base" "main after dirty sync"
-rm "$t/main/wip.txt"
-
 # A clean <main> on another branch is left alone too.
 git -C "$t/main" checkout -qb other-main
 rc=0; out=$("$sh" sync-main "$t/main" main) || rc=$?
@@ -80,8 +72,11 @@ check "$rc" 1 "sync-main non-default exit"
 check "$out" "untouched: $t/main (not on main)" "sync-main non-default stdout"
 git -C "$t/main" checkout -q main
 
-# An idle <main> fast-forwards to the pushed SHA.
-check "$("$sh" sync-main "$t/main" main)" "synced: $t/main at $tested" "sync-main idle"
+# <main> fast-forwards to the pushed SHA, with unrelated work in progress in it too.
+printf 'wip\n' >"$t/main/wip.txt"
+check "$("$sh" sync-main "$t/main" main)" "synced: $t/main at $tested" "sync-main with unrelated work"
+check "$(cat "$t/main/wip.txt")" wip "unrelated work kept"
+rm "$t/main/wip.txt"
 
 # Conflict: exit 3 and the merge is aborted.
 commit "$t/other" f.txt theirs
@@ -214,7 +209,7 @@ check "$(cat "$b2/pending")" "Pending: interrupted after push; run sync-main" "p
 if [ "$(git -C "$b2/main" rev-parse HEAD)" = "$b2_feat" ]; then echo "FAIL post-push interrupt: deploy guard fixture"; fail=1; fi
 check "$(wc -l <"$b2_deploy" | tr -d ' ')" 0 "post-push interrupt deploy skipped"
 
-# (c1) Tracked dirty file in <main>: sync-main refuses, content byte-preserved, deploy skipped.
+# (c1) Dirty file in <main> that origin also changes: sync-main refuses, content byte-preserved, deploy skipped.
 c1=$t/dirty-tracked
 git init -q --bare "$c1/origin.git"
 git init -q "$c1/main"
@@ -223,7 +218,7 @@ commit "$c1/main" f.txt base
 git -C "$c1/main" push -qu origin main
 c1_base=$(git -C "$c1/main" rev-parse HEAD)
 git clone -q -b main "$c1/origin.git" "$c1/other"
-commit "$c1/other" new.txt remote
+commit "$c1/other" f.txt remote
 git -C "$c1/other" push -q origin main
 c1_tested=$(git -C "$c1/other" rev-parse HEAD)
 printf 'tracked wip\n' >"$c1/main/f.txt"
@@ -233,14 +228,14 @@ c1_rc=0
 c1_out=$("$sh" sync-main "$c1/main" main) || c1_rc=$?
 [ "$c1_rc" = 0 ] && echo deploy >>"$c1_deploy"
 check "$c1_rc" 1 "dirty-tracked sync exit"
-case $c1_out in "untouched: $c1/main (busy/dirty"*) ;; *) echo "FAIL dirty-tracked stdout: $c1_out"; fail=1 ;; esac
+case $c1_out in "untouched: $c1/main (fast-forward refused"*) ;; *) echo "FAIL dirty-tracked stdout: $c1_out"; fail=1 ;; esac
 cmp -s "$c1/f.saved" "$c1/main/f.txt" || { echo "FAIL dirty-tracked: dirty content changed"; fail=1; }
 check "$(cat "$c1/main/f.txt")" "tracked wip" "dirty-tracked content preserved"
 check "$(git -C "$c1/main" rev-parse HEAD)" "$c1_base" "dirty-tracked main untouched"
 if [ "$(git -C "$c1/main" rev-parse HEAD)" = "$c1_tested" ]; then echo "FAIL dirty-tracked: main moved"; fail=1; fi
 check "$(wc -l <"$c1_deploy" | tr -d ' ')" 0 "dirty-tracked deploy skipped"
 
-# (c2) Untracked file in <main>: sync-main refuses, file byte-preserved, deploy skipped.
+# (c2) Untracked file in <main> that origin adds: sync-main refuses, file byte-preserved, deploy skipped.
 c2=$t/dirty-untracked
 git init -q --bare "$c2/origin.git"
 git init -q "$c2/main"
@@ -249,7 +244,7 @@ commit "$c2/main" f.txt base
 git -C "$c2/main" push -qu origin main
 c2_base=$(git -C "$c2/main" rev-parse HEAD)
 git clone -q -b main "$c2/origin.git" "$c2/other"
-commit "$c2/other" new.txt remote
+commit "$c2/other" wip.txt remote
 git -C "$c2/other" push -q origin main
 c2_tested=$(git -C "$c2/other" rev-parse HEAD)
 printf 'untracked wip\n' >"$c2/main/wip.txt"
@@ -259,7 +254,7 @@ c2_rc=0
 c2_out=$("$sh" sync-main "$c2/main" main) || c2_rc=$?
 [ "$c2_rc" = 0 ] && echo deploy >>"$c2_deploy"
 check "$c2_rc" 1 "dirty-untracked sync exit"
-case $c2_out in "untouched: $c2/main (busy/dirty"*) ;; *) echo "FAIL dirty-untracked stdout: $c2_out"; fail=1 ;; esac
+case $c2_out in "untouched: $c2/main (fast-forward refused"*) ;; *) echo "FAIL dirty-untracked stdout: $c2_out"; fail=1 ;; esac
 cmp -s "$c2/wip.saved" "$c2/main/wip.txt" || { echo "FAIL dirty-untracked: untracked content changed"; fail=1; }
 check "$(cat "$c2/main/wip.txt")" "untracked wip" "dirty-untracked content preserved"
 check "$(git -C "$c2/main" rev-parse HEAD)" "$c2_base" "dirty-untracked main untouched"
@@ -289,7 +284,7 @@ c3_rc=0
 c3_out=$("$sh" sync-main "$c3/main" main 2>"$c3/sync.err") || c3_rc=$?
 [ "$c3_rc" = 0 ] && echo deploy >>"$c3_deploy"
 check "$c3_rc" 1 "dirty-ignored sync exit"
-check "$c3_out" "untouched: $c3/main (fast-forward refused)" "dirty-ignored stdout"
+check "$c3_out" "untouched: $c3/main (fast-forward refused: it has an untracked ignored-collide.txt)" "dirty-ignored stdout"
 cmp -s "$c3/ignored.saved" "$c3/main/ignored-collide.txt" || { echo "FAIL dirty-ignored: ignored content changed"; fail=1; }
 check "$(cat "$c3/main/ignored-collide.txt")" "precious ignored" "dirty-ignored content preserved"
 check "$(git -C "$c3/main" rev-parse HEAD)" "$c3_base" "dirty-ignored main untouched"
@@ -340,8 +335,20 @@ check "$rc" 3 "ignored file: prepare exit"
 check "$(cat "$e/wt/local.cfg")" mine "ignored file kept"
 check "$(git -C "$e/wt" rev-parse HEAD)" "$e_feat" "ignored file: HEAD kept"
 
-# (f) The gate must not commit, and a failing step in the middle of it counts.
+# The same with a directory: origin tracks cache/new and here cache is an ignored file.
 rm "$e/wt/local.cfg"
+printf 'local.cfg\ncache\n' >"$e/main/.gitignore"; mkdir "$e/main/cache"; printf 'new\n' >"$e/main/cache/new"
+git -C "$e/main" add -f .gitignore cache/new; git -C "$e/main" commit -qm cache; git -C "$e/main" push -q
+printf 'cache\n' >>"$(git -C "$e/wt" rev-parse --path-format=absolute --git-path info/exclude)"; printf 'mine\n' >"$e/wt/cache"
+rc=0; "$sh" prepare "$e/wt" main true >/dev/null 2>&1 || rc=$?
+check "$rc:$(cat "$e/wt/cache")" 3:mine "ignored file where origin needs a directory"
+rm "$e/wt/cache"
+# A file this branch turned into a directory is no conflict when origin left it alone.
+git -C "$e/wt" rm -q g.txt; mkdir "$e/wt/g.txt"; printf 'x\n' >"$e/wt/g.txt/in"; git -C "$e/wt" add g.txt; git -C "$e/wt" commit -qm dir
+rc=0; "$sh" prepare "$e/wt" main true >/dev/null 2>&1 || rc=$?
+check "$rc" 0 "file turned into a directory"
+
+# (f) The gate must not commit, and a failing step in the middle of it counts.
 rc=0; out=$("$sh" prepare "$e/wt" main 'echo x >z.txt; git add z.txt; git commit -qm sneaky' 2>/dev/null) || rc=$?
 check "$rc:$out" "4:" "gate that commits"
 rc=0; out=$("$sh" prepare "$e/wt" main 'false; true' 2>/dev/null) || rc=$?

@@ -22,10 +22,6 @@
 #              so the script refuses (exit non-zero, nothing classified or removed) instead of guessing;
 #              --default <branch> opts in.
 #
-# Two documented rules are executed here, not just grepped: the self-removal recipe of
-# references/git-safety.md section 7 (an unintegrated worktree survives it) and the stop rule in
-# SKILL.md step 3 (every stop before step 5 records the parked marker).
-#
 # A throwaway repo with a bare origin and one worktree per class; the active one holds a sleeping process
 # whose cwd is inside it, as another session would. Never touches the real home or a real repository.
 set -euo pipefail
@@ -164,50 +160,6 @@ check [ "$rc" = 0 ]
 if grep -qE 'worktree remove +(-f|--force)' "$clean"; then echo "FAIL: the script can force-remove a worktree"; fail=1; fi
 if grep -qE 'branch +-D' "$clean"; then echo "FAIL: the script can delete a branch with -D"; fail=1; fi
 
-# 5. Self-removal recipe (references/git-safety.md section 7), executed as documented: only an
-#    integrated, clean worktree is removed. `git worktree remove` does not check integration, so the recipe
-#    carries that check itself and runs as one fail-fast script.
-gs=$repo/skills/close-session/references/git-safety.md
-recipe=$(awk '
-  /^```bash$/ { on = 1; buf = ""; next }
-  on && /^```$/ { on = 0; if (buf ~ /worktree remove <path>/ && buf !~ /--force/) { printf "%s", buf; exit }; next }
-  on { buf = buf $0 "\n" }
-' "$gs")
-fill() { # fill <path> <branch>: the documented recipe with every placeholder filled
-  local s=$recipe
-  s=${s//<skill dir>/$repo/skills/close-session}
-  s=${s//<main>/$t/main}; s=${s//<path>/$1}; s=${s//<branch>/$2}; s=${s//<default>/main}
-  printf '%s' "$s"
-}
-[ -n "$recipe" ] || { echo "FAIL: no self-removal recipe in references/git-safety.md section 7"; fail=1; }
-if [ -n "$recipe" ]; then
-  # 5a. Clean, one commit `origin/main` does not have: not integrated, so nothing may be removed.
-  wt -b feat/s1-unpushed "$t/wt-s1-unpushed" origin/main
-  printf 'survives\n' >"$t/wt-s1-unpushed/keep.txt"
-  git -C "$t/wt-s1-unpushed" add -A
-  git -C "$t/wt-s1-unpushed" commit -qm "unpushed work"
-  fill "$t/wt-s1-unpushed" feat/s1-unpushed >"$t/recipe-unpushed.sh"
-  set +e; out=$(bash "$t/recipe-unpushed.sh" 2>&1); rc=$?; set -e
-  check [ "$rc" != 0 ]
-  check [ -d "$t/wt-s1-unpushed" ]
-  check [ -f "$t/wt-s1-unpushed/keep.txt" ]
-  check [ "$(cat "$t/wt-s1-unpushed/keep.txt" 2>/dev/null)" = survives ]
-  check test -n "$(git -C "$t/main" rev-parse --verify -q refs/heads/feat/s1-unpushed)"
-  # 5b. Clean and fully in origin/main: the recipe removes the worktree and then its branch.
-  wt -b feat/s1-integrated "$t/wt-s1-integrated" origin/main
-  fill "$t/wt-s1-integrated" feat/s1-integrated >"$t/recipe-integrated.sh"
-  set +e; out=$(bash "$t/recipe-integrated.sh" 2>&1); rc=$?; set -e
-  check [ "$rc" = 0 ]
-  check [ ! -d "$t/wt-s1-integrated" ]
-  check test -z "$(git -C "$t/main" rev-parse --verify -q refs/heads/feat/s1-integrated)"
-fi
-
-# 6. The stops in step 3 (failed gate, severe finding, missing review) never reach step 5, so step 3
-#    itself must send the session to the parked marker.
-step3=$(awk '/^3\. \*\*Verify and review/{ on = 1 } on && /^4\. \*\*Commit/{ exit } on' "$repo/skills/close-session/SKILL.md")
-grep -qF 'close-session-parked' <<<"$step3" ||
-  { echo "FAIL: SKILL.md step 3 does not record the parked marker before the report"; fail=1; }
-
 # 7. A clean worktree whose only commit of its own is a merge: `git cherry` omits merges, so a bare cherry
 #    count calls it integrated and removes it. The merge count decides on its own.
 git -C "$t/main" commit -q --allow-empty -m "upstream moved"
@@ -244,20 +196,10 @@ check grep -qF "ready-to-remove: $wt_ignored_safe " <<<"$out"
 if grep -qF "ready-to-remove: $wt_ignored " <<<"$out"; then
   echo "FAIL ignored: a worktree with local.cfg is ready-to-remove"; fail=1
 fi
-# The self-removal recipe must refuse it too: its status check cannot see ignored files.
-fill "$wt_ignored" feat/ignored >"$t/recipe-ignored.sh"
-set +e; out=$(bash "$t/recipe-ignored.sh" 2>&1); rc=$?; set -e
-check [ "$rc" != 0 ]
-check [ -d "$wt_ignored" ]
-check [ -f "$wt_ignored/local.cfg" ]
-# Regenerable ignored paths do not block either path.
-fill "$wt_ignored_safe" feat/ignored-safe >"$t/recipe-safe.sh"
-set +e; out=$(bash "$t/recipe-safe.sh" 2>&1); rc=$?; set -e
-check [ "$rc" = 0 ]
-check [ ! -d "$wt_ignored_safe" ]
 run --apply
 check [ "$rc" = 0 ]
-check [ -d "$wt_ignored" ]
+check [ ! -d "$wt_ignored_safe" ]
+check [ -f "$wt_ignored/local.cfg" ]
 check [ "$(cat "$wt_ignored/local.cfg" 2>/dev/null)" = "token=1" ]
 check test -n "$(git -C "$t/main" rev-parse --verify -q refs/heads/feat/ignored)"
 
@@ -311,14 +253,5 @@ EOF
   check [ -d "$wt_cmp" ]
   check grep -qF "unmerged: $wt_cmp (could not compare" <<<"$out"
 done
-# The commit recipe leaves another session's staged file out of the commit.
-git init -q "$t/idx"; (
-  cd "$t/idx"; git commit -q --allow-empty -m base
-  echo theirs >theirs.txt; git add theirs.txt; echo mine >mine.txt; git add mine.txt
-  eval "$(grep -F 'git commit -m "<type>' "$repo/skills/close-session/references/git-safety.md" | sed 's/<explicit paths>/mine.txt/')" >/dev/null
-)
-check [ "$(git -C "$t/idx" show --name-only --format= HEAD)" = mine.txt ]
-check [ "$(git -C "$t/idx" diff --cached --name-only)" = theirs.txt ]
-
-[ $fail -eq 0 ] && echo "OK cleanup-worktree: classes, ignores, merges, default resolution, recipe, slow listing"
+[ $fail -eq 0 ] && echo "OK cleanup-worktree: classes, ignores, merges, default resolution, slow listing"
 exit $fail

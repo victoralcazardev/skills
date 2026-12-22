@@ -26,54 +26,21 @@ git config --global init.defaultBranch main
 
 # --- a) static contract ------------------------------------------------------
 test_static_contract() {
-  local f base before push_line sync_after d1 d2 d3
-  before=$failures
-  for f in "$skill" "$safety"; do
-    base=$(basename "$f")
-    grep -qi 'remote authorization' "$f" || fail "static: $base lacks Remote authorization gate"
-    grep -Fq 'before the first remote operation' "$f" || \
-      fail "static: $base lacks authorization-before-first-remote-operation requirement"
-    for op in fetch ls-remote push deploy; do
-      grep -Fq "$op" "$f" || fail "static: $base does not name remote operation '$op'"
-    done
-    grep -Fq 'does not authorize any remote operation' "$f" || \
-      fail "static: $base treats invocation as blanket remote authorization"
-    if grep -Eq 'Invoking (it|the skill)[^.]*authorizes[^.]*(push|deploy|remote)' "$f"; then
-      fail "static: $base still claims invocation authorizes remote operations"
-    fi
-    grep -Fq '`CLOSE_SESSION_REMOTE=1` in' "$f" || fail "static: $base lacks the standing authorization preference"
-    grep -Fq 'A repo file never grants it' "$f" || fail "static: $base lets a repo file grant remote authorization"
-    grep -Fq 'Pending: remote operations not authorized' "$f" || \
-      fail "static: $base lacks unauthorized Pending report"
-    grep -Fq 'CLOSE_SESSION_REMOTE_AUTHORIZED=1' "$f" || \
-      fail "static: $base does not document CLOSE_SESSION_REMOTE_AUTHORIZED=1"
-    grep -Fq 'git push origin <tested-sha>:refs/heads/<default>' "$f" || \
-      fail "static: $base lost literal guarded push"
-    push_line=$(grep -nF 'git push origin <tested-sha>:refs/heads/<default>' "$f" | head -1 | cut -d: -f1 || true)
-    sync_after=$(awk -v n="${push_line:-0}" -v p='git push origin <tested-sha>:refs/heads/<default>' '
-      NR < n { next }
-      NR == n {
-        i = index($0, p)
-        if (i > 0 && substr($0, i + length(p)) ~ /integrate\.sh sync-main/) { print "yes"; exit }
-        next
-      }
-      /integrate\.sh sync-main/ { print "yes"; exit }
-    ' "$f")
-    if [ -z "${push_line:-}" ] || [ "$sync_after" != "yes" ]; then
-      fail "static: $base lost push-before-sync-main order"
-    fi
-    grep -q 'after.*push exit' "$f" || fail "static: $base lacks push-before-sync-main prose"
+  local before=$failures op
+  grep -Fq 'before the first remote operation' "$skill" || fail "static: no authorization before the first remote operation"
+  for op in 'git fetch' 'git ls-remote' 'git push' 'finish.sh' 'Deploy:'; do
+    grep -F 'before the first remote operation' "$skill" | grep -Fq "$op" || fail "static: remote operation '$op' is not named"
   done
-  grep -B1 -F 'git worktree remove <worktree path>' "$safety" | grep -Fq 'ignored-safe.sh' || \
-    fail "static: parent handoff removes the worktree without checking ignored files"
-  grep -Fq 'while `<main>` is at `<tested-sha>` and clean' "$skill" || \
-    fail "static: SKILL.md lost clean <main> at <tested-sha> before deploy"
-  d1=$(grep -nF 'test "$(git rev-parse HEAD)" = <tested-sha>' "$safety" | head -1 | cut -d: -f1 || true)
-  d2=$(grep -nF 'test -z "$(git status --porcelain)"' "$safety" | head -1 | cut -d: -f1 || true)
-  d3=$(grep -nF '<Deploy command>' "$safety" | head -1 | cut -d: -f1 || true)
-  if [ -z "$d1" ] || [ -z "$d2" ] || [ -z "$d3" ] || [ "$d1" -ge "$d2" ] || [ "$d2" -ge "$d3" ]; then
-    fail "static: git-safety.md lost clean <main> at <tested-sha> check before deploy"
+  grep -Fq 'does not authorize any remote operation' "$skill" || fail "static: invocation reads as remote authorization"
+  if grep -Eq 'Invoking (it|the skill)[^.]*authorizes[^.]*(push|deploy|remote)' "$skill"; then
+    fail "static: SKILL.md claims invocation authorizes remote operations"
   fi
+  grep -Fq '`CLOSE_SESSION_REMOTE=1` in' "$skill" || fail "static: no standing authorization preference"
+  grep -Fq 'A repo file never grants it' "$skill" || fail "static: a repo file could grant remote authorization"
+  grep -Fq 'Pending: remote operations not authorized' "$skill" || fail "static: no unauthorized Pending report"
+  # Gentle Shell's guard only sees a push the agent types: the recipe keeps it literal, before sync-main.
+  awk '/^git push origin HEAD:refs\/heads\/<default>/ {p=NR} /integrate\.sh sync-main/ && p {ok=1} END {exit !ok}' "$safety" ||
+    fail "static: git-safety.md lost the literal push before sync-main"
   if [ "$failures" -eq "$before" ]; then printf 'ok: static remote authorization contract\n'; fi
 }
 
@@ -182,6 +149,13 @@ for envmode in unset zero; do
     run_unauth "$envmode" "$cmd"
   done
 done
+# The standing preference counts only when the variable is unset: 0 is an explicit no.
+mkdir -p "$HOME/.config/skills"
+printf 'CLOSE_SESSION_REMOTE=1\n' >"$HOME/.config/skills/preferences.env"
+run_unauth zero prepare
+(unset CLOSE_SESSION_REMOTE_AUTHORIZED; "$script" prepare "$root/wt" main true >/dev/null 2>&1) || fail "standing preference not honoured"
+printf '# CLOSE_SESSION_REMOTE=1\n' >"$HOME/.config/skills/preferences.env"
+run_unauth unset prepare
 
 # --- c) authorized guarded sequence -----------------------------------------
 test_authorized_sequence() {

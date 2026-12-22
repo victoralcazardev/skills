@@ -33,7 +33,7 @@ main=$(git -C "$repo" worktree list --porcelain | awk '/^worktree / && !seen {pr
 # gentle-ai keeps its RDD review worktrees (candidate-views) here; they are not sessions to clean up.
 common=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)
 common=${common%/}
-# The ignored-file check shared with the close-session removal recipe (git-safety.md section 7).
+# The ignored-file check shared with finish.sh.
 helper=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ignored-safe.sh
 [ -f "$helper" ] || { echo "missing $helper" >&2; exit 1; }
 if [ -z "$default_branch" ]; then
@@ -143,7 +143,8 @@ process_entry() {
   fi
   if [ "$apply" = 1 ]; then
     if git -C "$main" worktree remove "$wt" 2>/dev/null; then
-      [ -z "$br" ] || git -C "$main" branch -d "$br" >/dev/null 2>&1 || true
+      # -d checks against the upstream, so a main checkout that lags behind origin does not block it.
+      [ -z "$br" ] || { git -C "$main" branch --set-upstream-to="$ref" "$br" && git -C "$main" branch -d "$br"; } >/dev/null 2>&1 || true
       echo "removed: $wt (branch: ${br:-detached})"
     else
       echo "refused: $wt (branch: ${br:-detached})"

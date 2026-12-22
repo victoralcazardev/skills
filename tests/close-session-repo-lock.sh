@@ -169,7 +169,11 @@ test_live_pid_never_expires() {
   sed -i.bak 's/^ts=.*/ts=1/' "$lock/owner" && rm -f "$lock/owner.bak"
   rc=0; REPO_LOCK_POLL_S=0.05 "$script" acquire "$repo" thief 0 >/dev/null 2>&1 || rc=$?
   [ "$rc" -ne 0 ] || fail "live-pid: an old lock of a live process was reclaimed"
-  sed -i.bak 's/^start=.*/start=1/' "$lock/owner" && rm -f "$lock/owner.bak"
+  sed -i.bak '/^start=/d' "$lock/owner" && rm -f "$lock/owner.bak" # written by an older version
+  rc=0; REPO_LOCK_POLL_S=0.05 "$script" acquire "$repo" thief 0 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "live-pid: a lock without start time of a live process was reclaimed"
+  printf 'start=1\n' >>"$lock/owner"
+  : "$lock/owner" && rm -f "$lock/owner.bak"
   rc=0; REPO_LOCK_POLL_S=0.05 "$script" acquire "$repo" next 0 >/dev/null 2>&1 || rc=$?
   [ "$rc" -eq 0 ] || fail "live-pid: a lock left by a reused PID was not reclaimed"
   "$script" release "$repo" next >/dev/null 2>&1 || true
