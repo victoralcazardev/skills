@@ -110,7 +110,7 @@ flowchart LR
 
 | Skill | Invocation | Status | What it does |
 | --- | --- | --- | --- |
-| [`close-session`](skills/close-session/SKILL.md) | **User-invoked** | `Linux / experimental` | One command per repo (`finish.sh`): merges origin, runs the gate, pushes, updates the main checkout even when other agents are working in it, deploys, and removes only this session's worktree. Commits are secret-scanned. |
+| [`close-session`](skills/close-session/SKILL.md) | **User-invoked** | `Linux / experimental` | One command per repo (`finish.sh`): merges origin, runs the gate, pushes, updates the main checkout even when other agents are working in it, deploys, and removes only this session's worktree. Then it waits for GitHub Actions (`ci-status.sh`) and fixes what it broke. Commits are secret-scanned. |
 | [`checkpoint`](skills/checkpoint/SKILL.md) | Model-invoked | `Linux / experimental` | Checks optional `~/.config/skills/quota-check.sh` (or `unmeasured`), commits WIP safely, and emits a `<220`-char `/goal` + plain resume handoff. |
 
 ### Onboarding

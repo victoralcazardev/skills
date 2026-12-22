@@ -13,7 +13,7 @@ metadata:
 
 ## Activation Contract
 
-Run only when the user invokes this skill. **The goal is an integrated session:** every commit of this session is in `origin/<default>`, nothing it wrote is left uncommitted, and its worktree is gone, in every repo it touched. A failure on the way is work to do, not a reason to stop: `Pending` is only for what needs the user or another session.
+Run only when the user invokes this skill. **The goal is an integrated session:** every commit of this session is in `origin/<default>`, nothing it wrote is left uncommitted, its worktree is gone, and the CI of what it pushed is green, in every repo it touched. A failure on the way is work to do, not a reason to stop: `Pending` is only for what needs the user or another session.
 
 Invoking it authorizes, without further confirmation: commits, local integration, and removing this session's own integrated branch and worktree. No pull requests, no GitHub merges, no questions.
 
@@ -29,7 +29,7 @@ Invoking it authorizes, without further confirmation: commits, local integration
 
 ## Steps
 
-`<skill>` is this skill's directory. Do 1–6 for **every repo this session wrote to**, one after another; a repo that ends in Pending does not stop the next.
+`<skill>` is this skill's directory. Do 1–7 for **every repo this session wrote to**, one after another; a repo that ends in Pending does not stop the next.
 
 1. **Inventory.** `git -C <path> status -sb`, `git worktree list`, `git stash list`, `git log --oneline origin/<default>..HEAD`. Separate this session's changes from other sessions'. Read `AGENTS.md` / `CLAUDE.md` for the test command, a `Deploy:` command and whether PRs are required (then push only the working branch after the review: Pending "open PR").
 2. **Save what matters.** Before anything can fail: decisions, gotchas and unfinished work that exist only in this conversation go to the repo's docs or active `odd/tasks/*.md`, with observed evidence only. If a memory tool is available, save the session summary now. Facts only: skip it when there is nothing new.
@@ -39,7 +39,8 @@ Invoking it authorizes, without further confirmation: commits, local integration
    - Your harness put this session in the worktree itself (Claude Code `EnterWorktree`): leave it first with `ExitWorktree` `keep`. If you cannot (you are a subagent, or git on the main checkout is refused), do not work around it: put the filled `finish.sh` line in **Parent handoff**; the parent runs it from the main checkout.
    - Gentle Shell: use [git-safety](references/git-safety.md) section 1 instead, so its guard sees the push.
 6. **Resolve** what `finish.sh` printed, with the second table, and run it again: it is safe to repeat.
-7. **Check and report.** For each repo, `git branch -r --contains <sha>` shows `origin/<default>` and nothing of yours is left in `git status`. `<skill>/scripts/cleanup-worktree.sh <main>` (read-only) lists other sessions' worktrees: in Pending, name only the `sole-copy` ones, the only copy of some work, and count the rest. The TL;DR is the final message.
+7. **CI.** For every repo that `finish.sh` pushed to, run `<skill>/scripts/ci-status.sh <main checkout> <pushed SHA>` in the background and go on with the next repo; all of them must have ended before the report. Exit 1 is work of this session: `gh run view <id> --log-failed`, reproduce it, fix the cause in its own commit in a new worktree (last row of the second table), then steps 4–7 for that fix. At most three rounds. Pending, with the error, is only for what this session cannot fix: an outage, an expired secret, an advisory with no fixed version. Exit 3 is not green: say so in the report.
+8. **Check and report.** For each repo, `git branch -r --contains <sha>` shows `origin/<default>` and nothing of yours is left in `git status`. `<skill>/scripts/cleanup-worktree.sh <main>` (read-only) lists other sessions' worktrees: in Pending, name only the `sole-copy` ones, the only copy of some work, and count the rest. The TL;DR is the final message.
 
 ### Review tier
 
@@ -77,11 +78,12 @@ The user reads only this: plain language, their language, no unexplained terms.
 
 ```markdown
 ## TL;DR
-**<Everything is integrated | Integrated except ... | Not integrated: ...>**
+**<Everything is integrated | Integrated except ... | Integrated, but the CI of ... is red | Not integrated: ...>**
 **Developed:** <what now works, with SHAs>
 **Integrated:** <repo: pushed SHA, one line per repo, or why not>
 **Deploy:** <command: result, or "none declared">
 **Checks:** <command: result>
+**CI:** <repo: green, red (why), no run for this commit, or unknown (why)>
 **Review:** <range; reviewers with model, "self (<n> lines)" or "skipped: docs-only"; severe findings fixed or "none found">
 **Cleaned:** <worktrees and branches removed>
 **Pending:** <what is not done, why, and the exact next step; or "nothing">
@@ -92,6 +94,7 @@ The user reads only this: plain language, their language, no unexplained terms.
 
 - [git-safety](references/git-safety.md): Gentle Shell recipe, parked marker, other worktrees.
 - [finish.sh](scripts/finish.sh), [commit.sh](scripts/commit.sh): the two commands above; exit codes in their headers.
+- [ci-status.sh](scripts/ci-status.sh): step 7; exit codes in its header.
 - [integrate.sh](scripts/integrate.sh), [repo-lock.sh](scripts/repo-lock.sh), [ignored-safe.sh](scripts/ignored-safe.sh): what `finish.sh` runs.
 - [cleanup-worktree.sh](scripts/cleanup-worktree.sh): classify the repo's other worktrees.
 - [resolve-reviewer-model.sh](scripts/resolve-reviewer-model.sh): live Gentle Shell reviewer models (`jd-judge-a`, `jd-judge-b`).
