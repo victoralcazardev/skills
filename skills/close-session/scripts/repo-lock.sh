@@ -39,6 +39,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The one atomic step. Not the mkdir command: the Rust coreutils of Ubuntu 26.04 let two racers both succeed.
+if command -v perl >/dev/null 2>&1; then
+  take_dir() { perl -e 'exit !mkdir $ARGV[0]' -- "$1" 2>/dev/null; }
+else
+  take_dir() { mkdir "$1" 2>/dev/null; }
+fi
+
 dir_age() {
   local m now
   now=$(date +%s)
@@ -93,7 +100,7 @@ is_stale() {
 }
 
 acquire_reclaim_mutex() {
-  if mkdir "$reclaim" 2>/dev/null; then
+  if take_dir "$reclaim"; then
     reclaim_held=1
     return 0
   fi
@@ -154,7 +161,7 @@ case "$action" in
     [ -n "$owner" ] || owner="lease-$(date +%s)-$$-${RANDOM:-0}"
     deadline=$(( $(date +%s) + timeout ))
     while true; do
-      if mkdir "$lock" 2>/dev/null; then
+      if take_dir "$lock"; then
         write_metadata
         echo "$owner"
         exit 0
