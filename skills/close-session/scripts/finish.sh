@@ -29,9 +29,12 @@ path=$(git -C "$path" rev-parse --show-toplevel) || exit 2
 main=$(git -C "$path" worktree list --porcelain | awk '/^worktree / && !seen {print substr($0,10); seen=1}')
 if [ -z "$default" ]; then
   default=$(git -C "$main" symbolic-ref --quiet --short refs/remotes/origin/HEAD | sed 's#^origin/##') || default=""
-  for b in main master; do
-    [ -n "$default" ] || ! git -C "$main" show-ref --verify -q "refs/remotes/origin/$b" || default=$b
-  done
+  if [ -z "$default" ]; then # only one of the two names is an answer; both would be a guess
+    for b in main master; do
+      ! git -C "$main" show-ref --verify -q "refs/remotes/origin/$b" || default=$default$b
+    done
+    [ "$default" != mainmaster ] || default=""
+  fi
   [ -n "$default" ] || { echo "stopped: cannot tell the default branch; pass --default <branch>"; exit 2; }
 fi
 marker=""
@@ -111,8 +114,17 @@ if [ -n "$deploy" ]; then
   if [ "$(git -C "$main" rev-parse HEAD)" != "$tested" ] || [ -n "$(git -C "$main" status --porcelain)" ]; then
     echo "deploy waiting: $main holds work this session did not test"; left=1
   else
-    rc=0; (cd "$main" && bash -eo pipefail -c "$deploy") >&2 || rc=$?
-    if [ "$rc" = 0 ]; then echo "deployed: $deploy"; else echo "deploy FAILED (exit $rc): $deploy"; left=1; fi
+    # A rerun, or a run killed halfway, must not deploy the same commit twice.
+    record=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/close-session-deploy
+    last=$(cat "$record" 2>/dev/null || true)
+    if [ "$last" = "ok $tested $deploy" ]; then echo "deployed: already, $deploy"
+    elif [ "$last" = "failed $tested $deploy" ]; then echo "deploy FAILED before, not repeated: $deploy"; left=1
+    else
+      printf 'failed %s %s\n' "$tested" "$deploy" >"$record"
+      rc=0; (cd "$main" && bash -eo pipefail -c "$deploy") >&2 || rc=$?
+      if [ "$rc" = 0 ]; then printf 'ok %s %s\n' "$tested" "$deploy" >"$record"; echo "deployed: $deploy"
+      else echo "deploy FAILED (exit $rc): $deploy"; left=1; fi
+    fi
   fi
 fi
 

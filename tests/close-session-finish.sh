@@ -44,6 +44,9 @@ check "$(ls "$(git -C "$r/main" rev-parse --git-common-dir 2>/dev/null | sed "s#
 fixture clean
 run --gate true --deploy 'pwd >>"$HOME/deploys"' "$r/wt"
 check "$rc:$(cat "$HOME/deploys")" "0:$r/main" "clean: deployed from main"
+run --deploy 'pwd >>"$HOME/deploys"' "$r/main"; check "$rc:$(wc -l <"$HOME/deploys" | tr -d ' ')" 0:1 "clean: a rerun does not deploy again"
+run --deploy 'echo x >>"$HOME/bad"; false' "$r/main"; run --deploy 'echo x >>"$HOME/bad"; false' "$r/main"
+check "$rc:$(wc -l <"$HOME/bad" | tr -d ' ')" 1:1 "clean: a failed deploy is not repeated"
 run "$r/main"; check "$rc" 0 "clean: rerun"; has "$out" "nothing new" "clean: rerun pushes nothing"
 
 # 3. main lags (overlapping work in progress): still pushed, and the branch goes although main lacks it.
@@ -117,6 +120,10 @@ fixture inmain; git -C "$r/main" switch -qc topic; commit "$r/main" t.txt topic
 run --gate true "$r/main"
 check "$rc:$(git -C "$r/main" branch --show-current):$(cat "$r/main/t.txt")" 0:main:topic "branch in main"
 check "$(git -C "$r/main" branch --list topic)" "" "branch in main: removed"
+
+# Both main and master in origin and no origin/HEAD: ask, never guess.
+fixture names; git -C "$r/main" push -q origin main:master; git -C "$r/main" remote set-head origin -d 2>/dev/null || true
+run --gate true "$r/wt"; check "$rc" 2 "two default names: refused"; run --gate true --default main "$r/wt"; check "$rc:$(gone)" 0:yes "two default names: --default"
 
 # 10. Not authorized, and a lock held by a live session: nothing is pushed.
 fixture auth; before=$(origin_sha); CLOSE_SESSION_REMOTE_AUTHORIZED=0 run --gate true "$r/wt"
