@@ -25,7 +25,10 @@ chmod +x "$root/bin/gh"
 export PATH="$root/bin:$PATH"
 
 failures=0
-run() { printf '{"databaseId":%s,"workflowName":"%s","status":"%s","conclusion":"%s","event":"%s","url":"u%s"}' "$1" "$2" "$3" "$4" "${5:-push}" "$1"; }
+run() { # <id> <workflow> <status> <conclusion> [event] [workflow id, its name by default]
+  printf '{"databaseId":%s,"workflowName":"%s","status":"%s","conclusion":"%s","event":"%s","workflowDatabaseId":"%s","url":"u%s"}' \
+    "$1" "$2" "$3" "$4" "${5:-push}" "${6:-$2}" "$1"
+}
 expect() { # <name> <exit> <text in the output> <answer>...
   local name=$1 want=$2 text=$3 n=0 rc=0 out; shift 3
   rm -f "$root"/answer.* "$root/calls"
@@ -39,6 +42,8 @@ expect "red names the run" 1 "tests failure u1" "[$(run 1 tests completed failur
 expect "waits for the end" 1 "tests failure" "[$(run 1 tests in_progress '')]" "[$(run 1 tests completed failure)]"
 expect "one lost answer is not a verdict" 0 "tests success" down "[$(run 1 tests completed success)]"
 expect "a rerun replaces the first result" 0 "tests success" "[$(run 2 tests completed success),$(run 1 tests completed failure)]"
+expect "two workflows with one name" 1 "CI failure u1" "[$(run 2 CI completed success push b),$(run 1 CI completed failure push a)]"
+CI_GRACE_SECONDS=1 CI_POLL_SECONDS=1 expect "a workflow that appears late" 1 "lint failure" "[$(run 1 tests completed success)]" "[$(run 1 tests completed success),$(run 2 lint completed failure)]"
 expect "cancelled by a newer push" 3 "cancelled" "[$(run 1 tests completed cancelled)]"
 expect "GitHub's own runs do not count" 0 "no run" "[$(run 1 Dependabot completed failure dynamic)]"
 expect "no CI for this commit" 0 "no run" "[]"

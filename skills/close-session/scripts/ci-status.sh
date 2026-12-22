@@ -17,12 +17,14 @@ poll=${CI_POLL_SECONDS:-15} grace=${CI_GRACE_SECONDS:-60}
 end=$((SECONDS + ${CI_WAIT_MINUTES:-40} * 60)) start=$SECONDS runs="" # empty: GitHub has not answered yet
 while :; do
   # `dynamic` runs are GitHub's own (Dependabot, dependency graph). A workflow started twice counts once, the last time.
-  if new=$(gh run list --commit "$sha" --limit 50 --json databaseId,workflowName,status,conclusion,event,url |
-    jq -c '[.[] | select(.event != "dynamic")] | group_by(.workflowName) | map(max_by(.databaseId))'); then
+  if new=$(timeout 60 gh run list --commit "$sha" --limit 50 --json databaseId,workflowDatabaseId,workflowName,status,conclusion,event,url |
+    jq -c '[.[] | select(.event != "dynamic")] | group_by(.workflowDatabaseId) | map(max_by(.databaseId))'); then
     runs=$new
-    if [ "$runs" = "[]" ]; then # GitHub takes some seconds to create the runs of a push
-      [ $((SECONDS - start)) -lt "$grace" ] || { echo "ci: no run for this commit"; exit 0; }
-    elif jq -e 'all(.status == "completed")' <<<"$runs" >/dev/null; then break; fi
+    # GitHub takes some seconds to create the runs of a push, and not all at once: no verdict before the grace ends.
+    if [ $((SECONDS - start)) -ge "$grace" ]; then
+      [ "$runs" != "[]" ] || { echo "ci: no run for this commit"; exit 0; }
+      ! jq -e 'all(.status == "completed")' <<<"$runs" >/dev/null || break
+    fi
   fi
   if [ "$SECONDS" -ge "$end" ]; then
     [ -n "$runs" ] && echo "ci: still running after the longest wait" || echo "ci: unknown, GitHub does not answer"
