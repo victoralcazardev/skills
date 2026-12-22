@@ -345,6 +345,8 @@ for m in "${names[@]}"; do
       rc=0; timeout=$((end - SECONDS))
       [ "$timeout" -gt 0 ] || { rc=124; break 2; }
       [[ $mm != *'*'* ]] || mm=$(newest "$backend" "$mm" "$hh" 2>"$d/err.try") || rc=$?
+      timeout=$((end - SECONDS)) # the catalog lookup spent part of it
+      [ "$timeout" -gt 0 ] || { rc=124; break 2; }
       [ "$rc" != 0 ] || { ask "$d" "$backend" "$mm" "$effort" "$hh" >"$d/answer" 2>"$d/err.try" </dev/null || rc=$?; }
       if [ "$rc" = 0 ] && grep -q '[^[:space:]]' "$d/answer"; then
         mv "$d/err.try" "$d/err"; echo "$mm" >"$d/model"; break 2

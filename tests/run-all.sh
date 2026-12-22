@@ -18,14 +18,13 @@ run_one() {
   name=$(basename "$1")
   mkdir "$TMPDIR/$name.d"
   rc=0; TMPDIR="$TMPDIR/$name.d" bash "$1" >"$TMPDIR/$name.log" 2>&1 || rc=$?
-  if [ "$rc" = 0 ]; then echo "$name: ok" >>"$TMPDIR/$name.log"; else echo "$name: FAIL (exit $rc)" >>"$TMPDIR/$name.log"; touch "$TMPDIR/$name.failed"; fi
-  cat "$TMPDIR/$name.log"
+  if [ "$rc" = 0 ]; then echo "$name: ok"; else echo "$name: FAIL (exit $rc)"; fi | cat "$TMPDIR/$name.log" -
+  return "$rc"
 }
 export -f run_one
 jobs=${TEST_JOBS:-4}
+status=0
 find "$here" -maxdepth 1 -name '*.sh' ! -name run-all.sh -print0 | sort -z |
-  xargs -0 -n 1 -P "$jobs" bash -c 'run_one "$1"' _
-total=$(find "$root" -maxdepth 1 -name '*.log' | wc -l)
-failed=$(find "$root" -maxdepth 1 -name '*.failed' | wc -l)
-printf 'gate: %s ok, %s failed\n' "$((total - failed))" "$((failed))"
-[ "$failed" -eq 0 ]
+  xargs -0 -n 1 -P "$jobs" bash -c 'run_one "$1" || exit 1' _ | tee "$root/all.log" || status=1
+printf 'gate: %s ok, %s failed\n' "$(grep -cE '^[^ ]+\.sh: ok$' "$root/all.log")" "$(grep -cE '^[^ ]+\.sh: FAIL \(exit' "$root/all.log")"
+exit "$status"

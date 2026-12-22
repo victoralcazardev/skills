@@ -25,7 +25,7 @@ Use something else when:
 - **Flag unresolved decisions:** list each unresolved decision explicitly and keep dependent tasks blocked/unready; do not guess an answer.
 - **Prune unnecessary work:** remove unnecessary, speculative, or duplicate tasks and report them under `Pruned`.
 - **Respect host scheduling:** the host owns dispatch and timing; serial ordering does not mandate inline execution.
-- **Close every open decision once:** batch all remaining questions (including `human gate` boundaries) into one interaction before emitting the final handoffs, so autonomous runs never need to ask. Record each approval on its card as `Human gate: authorized (<scope>)`; the executor does not ask for it again.
+- **Close every open decision once:** batch all remaining questions (including `human gate` boundaries) into one interaction before emitting the final handoffs, so autonomous runs never need to ask. Record each approval on its card as `Human gate: authorized (<scope>)` and name it in the handoff prompt: the executor trusts the user's message, not the card.
 - **Research only named uncertainties** via `internet-scouts` (if installed); without internet access, mark `unverified` and continue.
 
 ## Decision Gates

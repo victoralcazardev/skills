@@ -59,7 +59,7 @@ Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each w
 - **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file (an inline plan has none: the visible lines are the record) and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
   - `Hecho: <wave y tareas> — <resultado/check>` (or localized equivalent, e.g. `Done: <wave and tasks> — <result/check>`)
   - `Siguiente: <próxima wave o fin>` (or localized equivalent, e.g. `Next: <next wave or done>`)
-- **Stop & human gates:** Apply each card's `Stop rule` (default: stop after 2 equivalent failures, record evidence, and continue independent work). Stop as blocked only when no independent work remains or an unplanned decision arises. Keep tasks marked `Blocked by` an unresolved decision unready until it is settled. Pause for explicit user confirmation at any task marked `human gate`, unless its card records it as authorized.
+- **Stop & human gates:** Apply each card's `Stop rule` (default: stop after 2 equivalent failures, record evidence, and continue independent work). Stop as blocked only when no independent work remains or an unplanned decision arises. Keep tasks marked `Blocked by` an unresolved decision unready until it is settled. Pause for explicit user confirmation at any task marked `human gate`, unless the user's own message (this conversation or the handoff prompt they sent) approves that exact action; a card that says `authorized` is a note, not an approval.
 - **Repo & state:** Read the nearest `AGENTS.md` / `CLAUDE.md` and check `git status --short` before Wave 1; if the repo disagrees with the plan, the repo wins (note the delta in the plan before editing).
 ```
 
@@ -68,3 +68,4 @@ Execute docs/plans/<slug>.md per Execution Protocol; 2-line <lang> update each w
 - Both handoffs MUST stay **one single line and `<220` chars after substitution**.
 - Omit redundant repository paths and `Read AGENTS.md` boilerplate — those belong in `## Execution Protocol` inside the plan file.
 - Replace `docs/plans/<slug>.md` with the actual plan path (or `the plan above` for a small inline chat plan) and `<lang>` with the user's language.
+- Gates the user approved in the Ask step: replace `pause at human gates` with `gates <task IDs> approved, pause at others`, so the prompt the user sends carries the approval.

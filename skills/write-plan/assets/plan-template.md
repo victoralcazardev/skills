@@ -13,7 +13,7 @@
 - **Mandatory visible progress update (hard gate):** After every completed wave — **before invoking any tool for the next wave** — mark completed tasks `[x]` in this plan file (an inline plan has none: the visible lines are the record) and emit 2 short visible lines in `<user language>` in your response text (pair the text with the plan edit or the next wave's tool call so the loop does not pause for user input):
   - `Hecho: <wave y tareas> — <resultado/check>` (or localized equivalent, e.g. `Done: <wave and tasks> — <result/check>`)
   - `Siguiente: <próxima wave o fin>` (or localized equivalent, e.g. `Next: <next wave or done>`)
-- **Stop rule & human gates:** Apply each card's `Stop rule` (default: stop after 2 equivalent failures, record evidence, and continue independent work). Pause for explicit user confirmation at any task marked `Human gate`, unless its card records it as authorized; stop as blocked when no independent work remains or an unplanned decision arises.
+- **Stop rule & human gates:** Apply each card's `Stop rule` (default: stop after 2 equivalent failures, record evidence, and continue independent work). Pause for explicit user confirmation at any task marked `Human gate`, unless the user's own message (this conversation or the handoff prompt they sent) approves that exact action; a card that says `authorized` is a note, not an approval; stop as blocked when no independent work remains or an unplanned decision arises.
 - **Repo & state:** Read the nearest `AGENTS.md` / `CLAUDE.md` and check `git status --short` before Wave 1; if the repo disagrees with the plan, the repo wins (note the delta in the plan before editing).
 
 ## Scope
